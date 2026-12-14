@@ -6425,6 +6425,98 @@ class WhatsAppDashboardApp {
     document.body.removeChild(ta);
   }
 
+  // --- Content Recipes, Text Pools & Provider Connections ---
+  async loadRecipes() {
+    const container = document.getElementById('recipes-list-container');
+    if (!container) return;
+    try {
+      const res = await this.api('/api/recipes', { silent: true });
+      const recipes = (res && res.recipes) || [];
+      if (recipes.length === 0) {
+        container.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-muted);">No recipes saved yet. Click "+ New Recipe" to create one.</div>';
+        return;
+      }
+      container.innerHTML = recipes.map(r => `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.75rem; border: 1px solid var(--border-color); border-radius: var(--radius-xs); background: var(--surface-subtle);">
+          <div>
+            <div style="font-weight: 600; font-size: 0.85rem;">${r.name} <span class="badge badge-neutral" style="font-size: 0.7rem;">v${r.version || 1}</span></div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">${(r.rules || []).length} component rule(s)</div>
+          </div>
+          <button type="button" class="btn btn-subtle btn-sm" onclick="app.deleteRecipe(${r.id})">Delete</button>
+        </div>
+      `).join('');
+    } catch (e) {}
+  }
+
+  async deleteRecipe(id) {
+    try {
+      await this.api(`/api/recipes/${id}`, { method: 'DELETE' });
+      this.showToast('Recipe deleted.', 'info');
+      await this.loadRecipes();
+    } catch (e) {}
+  }
+
+  async openNewTextPoolModal() {
+    const name = prompt('Text Pool Name (e.g. Greetings):');
+    if (!name || !name.trim()) return;
+    const variant = prompt('First Text Variation (e.g. Hi {name}, your order is ready.):');
+    if (!variant || !variant.trim()) return;
+    try {
+      await this.api('/api/text-pools', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), variants: [variant.trim()] })
+      });
+      this.showToast(`Text pool "${name.trim()}" created.`, 'success');
+    } catch (e) {}
+  }
+
+  async openNewRecipeModal() {
+    const name = prompt('Recipe Name (e.g. Product Showcase):');
+    if (!name || !name.trim()) return;
+    const text = prompt('Intro / CTA Text (supports {name}):', 'Hi {name}, check out our latest update!');
+    if (!text || !text.trim()) return;
+    try {
+      await this.api('/api/recipes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          rules: [{ type: 'text', source_type: 'fixed', fixed_text: text.trim(), min_count: 1, max_count: 1, order: 0 }]
+        })
+      });
+      this.showToast(`Recipe "${name.trim()}" saved.`, 'success');
+      await this.loadRecipes();
+    } catch (e) {}
+  }
+
+  async verifyTelegramConnection() {
+    const inp = document.getElementById('tg-bot-token-input');
+    const badge = document.getElementById('tg-status-badge');
+    if (!inp) return;
+    const token = inp.value.trim();
+    if (!token) {
+      this.showToast('Please enter a Telegram Bot token.', 'error');
+      return;
+    }
+    try {
+      const res = await this.api('/api/connections/telegram/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bot_token: token })
+      });
+      if (res && res.connected) {
+        if (badge) {
+          badge.className = 'badge badge-success';
+          badge.textContent = `Telegram: @${res.username || 'Connected'}`;
+        }
+        this.showToast(`Telegram Bot @${res.username} connected!`, 'success');
+      } else {
+        this.showToast((res && res.error) || 'Telegram verification failed.', 'error');
+      }
+    } catch (e) {}
+  }
+
   // --- Connection Model Selection ---
   async selectConnectionModel(modelType) {
     if (this.isSelectingModel) return;

@@ -27,7 +27,9 @@ from backend.routers import (
     updater,
     device,
     auth,
-    pairing
+    pairing,
+    recipes,
+    connections
 )
 from backend.auth_middleware import AuthMiddleware
 from logger import get_logger
@@ -204,6 +206,8 @@ async def global_exception_handler(request: Request, exc: Exception):
 # Register REST & WebSocket API Routers
 app.include_router(auth.router)
 app.include_router(pairing.router)
+app.include_router(recipes.router)
+app.include_router(connections.router)
 app.include_router(contacts.router)
 app.include_router(templates.router)
 app.include_router(campaigns.router)

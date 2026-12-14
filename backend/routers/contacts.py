@@ -9,7 +9,7 @@ import io
 import csv
 import uuid
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query, Response
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query, Response, Body
 from fastapi.responses import StreamingResponse
 
 from backend.database import db
@@ -518,3 +518,46 @@ def delete_contact(contact_id: int):
     if not success:
         raise HTTPException(status_code=404, detail="Contact not found")
     return {"success": True, "deleted_id": contact_id}
+
+
+@router.post("/import/preview")
+async def preview_contacts_import_endpoint(
+    file: UploadFile = File(...),
+    name_col: str = Query("name"),
+    phone_col: str = Query("phone"),
+    email_col: str = Query("email"),
+    telegram_col: str = Query("telegram_chat_id"),
+    group_col: str = Query("group_name"),
+    default_group: str = Query("Default"),
+):
+    """Parses CSV/XLSX, normalizes, deduplicates, and returns preview without mutating DB."""
+    from backend.contact_importer import parse_csv_bytes, parse_xlsx_bytes, preview_contact_import
+    raw_bytes = await file.read()
+    fname = (file.filename or "").lower()
+    if fname.endswith(".xlsx") or fname.endswith(".xls"):
+        headers, rows = parse_xlsx_bytes(raw_bytes)
+    else:
+        headers, rows = parse_csv_bytes(raw_bytes)
+
+    existing = db.get_contacts(limit=10000)
+    suppressed = {s.get("phone", "") for s in (db.get_suppression_list() if hasattr(db, "get_suppression_list") else [])}
+    mapping = {
+        "name": name_col,
+        "phone": phone_col,
+        "email": email_col,
+        "telegram_chat_id": telegram_col,
+        "group_name": group_col,
+    }
+    preview = preview_contact_import(rows, mapping, existing, suppressed_phones=suppressed, default_group=default_group)
+    preview["headers"] = headers
+    return preview
+
+
+@router.post("/import/confirm")
+def confirm_contacts_import_endpoint(payload: Dict[str, Any] = Body(...)):
+    """Persists confirmed valid_new and existing_merges from preview."""
+    valid_new = payload.get("valid_new") or []
+    merges = payload.get("existing_merges") or []
+    res = db.confirm_contact_import(valid_new, merges)
+    db.log_event("INFO", "Contacts", f"Confirmed import: {res['inserted']} inserted, {res['merged']} merged.")
+    return {"success": True, **res}

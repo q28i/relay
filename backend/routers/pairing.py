@@ -48,3 +48,32 @@ def cancel_pairing() -> Dict[str, Any]:
     Cancels the active pairing session.
     """
     return whatsapp_pairing.cancel_pairing()
+
+
+@router.get("/qr")
+def get_whatsapp_qr() -> Dict[str, Any]:
+    """
+    Extracts the live WhatsApp Web pairing QR canvas as a PNG data URL
+    from the Relay-owned browser session. Never logs or caches QR data.
+    """
+    from backend.connection_monitor import connection_monitor
+    from selenium.webdriver.common.by import By
+
+    driver = connection_monitor.get_driver()
+    if driver is None:
+        return {"available": False, "status": "browser_not_running", "qr_data_url": None}
+
+    if whatsapp_pairing.is_driver_logged_in(driver):
+        return {"available": False, "status": "already_connected", "qr_data_url": None}
+
+    try:
+        canvases = driver.find_elements(By.CSS_SELECTOR, "canvas[aria-label*='Scan'], canvas")
+        for c in canvases:
+            if c.is_displayed():
+                data_url = driver.execute_script("return arguments[0].toDataURL('image/png');", c)
+                if data_url and str(data_url).startswith("data:image/png;base64,"):
+                    return {"available": True, "status": "waiting_for_qr", "qr_data_url": data_url}
+    except Exception:
+        pass
+
+    return {"available": False, "status": "qr_not_ready", "qr_data_url": None}

@@ -710,6 +710,25 @@
           </div>
         </div>
       </div>
+
+      <!-- Content Recipes & Text Pools -->
+      <div class="card" style="margin-top: 1.25rem;">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <div>
+            <h3 class="card-title" style="font-size: 0.95rem;">Content Recipes &amp; Text Pools</h3>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">Deterministic, reusable content rules for campaigns.</div>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="app.openNewTextPoolModal()">+ New Text Pool</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="app.openNewRecipeModal()">+ New Recipe</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding: 1rem;">
+          <div id="recipes-list-container" style="display: flex; flex-direction: column; gap: 0.5rem;">
+            <div style="font-size: 0.8rem; color: var(--text-muted);">No recipes saved yet.</div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- SECTION 4: CAMPAIGNS (CLEAN SENDING PROGRESS & HISTORY) -->
@@ -928,6 +947,28 @@
     <!-- SECTION 6: SETTINGS -->
     <section class="page-container" id="tab-settings">
       <div style="max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem;">
+        <!-- Telegram Bot & WhatsApp Cloud API -->
+        <div class="card">
+          <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="card-title" style="font-size: 0.92rem;">Additional Providers (Telegram &amp; Cloud API)</span>
+            <span class="badge badge-neutral" id="tg-status-badge" style="font-size: 0.72rem;">Telegram: Not connected</span>
+          </div>
+          <div class="card-body" style="padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Telegram Bot Token</label>
+              <div style="display: flex; gap: 0.5rem;">
+                <input type="password" class="form-input" id="tg-bot-token-input" placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11" style="flex: 1;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="app.verifyTelegramConnection()">Verify Connection</button>
+              </div>
+              <div class="form-hint">Telegram bots can only message contacts with a known <code>telegram_chat_id</code>.</div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 0.5rem; border-top: 1px solid var(--border-color); font-size: 0.8rem;">
+              <span>WhatsApp Cloud API (Official)</span>
+              <span class="badge badge-neutral" id="wa-cloud-status-badge">Implemented &middot; Not Configured</span>
+            </div>
+          </div>
+        </div>
+
         <!-- 1. Messaging Connection -->
         <div class="conn-monitor-card" id="settings-conn-monitor-card">
           <div class="conn-monitor-header">

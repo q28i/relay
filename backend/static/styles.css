@@ -3626,7 +3626,10 @@ a:focus-visible {
 }
 
 @media (max-width: 640px) {
-  .btn {
+  .btn,
+  .nav-link,
+  .form-input,
+  .form-select {
     min-height: 44px;
   }
   .modal-card {

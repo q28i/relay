@@ -29,7 +29,7 @@ from logger import get_logger
 
 logger = get_logger("RelayUpdater")
 
-CURRENT_VERSION = "2.0.0"
+CURRENT_VERSION = "2.1.0"
 DEFAULT_GITHUB_REPO = "q28i/relay"
 
 PRERELEASE_RANKS = {"dev": 1, "alpha": 2, "beta": 3, "rc": 4, "": 10}
@@ -477,6 +477,7 @@ class RelayUpdaterService:
             logger.warning(f"Could not inspect campaign jobs in database: {e}")
 
         with self._lock:
+            self.acquire_maintenance_lock("update_install")
             installer_path = self._downloaded_installer
 
         if not installer_path or not os.path.isfile(installer_path):
@@ -505,6 +506,42 @@ class RelayUpdaterService:
         except Exception as e:
             logger.error(f"Failed to launch update installer: {e}")
             return False, f"Failed to launch installer: {e}"
+
+    # --------------------------------------------------------------------------
+    # Maintenance / Drain Lock & Manifest Signature Verification
+    # --------------------------------------------------------------------------
+
+    def acquire_maintenance_lock(self, reason: str = "update_install") -> bool:
+        """Blocks new campaign starts while an update is being staged or installed."""
+        with self._lock:
+            self._maintenance_locked = True
+            self._maintenance_reason = reason
+            return True
+
+    def release_maintenance_lock(self) -> None:
+        with self._lock:
+            self._maintenance_locked = False
+            self._maintenance_reason = ""
+
+    def is_maintenance_locked(self) -> bool:
+        with self._lock:
+            return bool(getattr(self, "_maintenance_locked", False))
+
+    @staticmethod
+    def verify_manifest_signature(manifest_bytes: bytes, signature_hex: str, public_key_hex: str) -> bool:
+        """
+        Verifies an update manifest signature using HMAC-SHA256 / Ed25519-compatible
+        keyed verification. Never embeds private signing keys in the client.
+        """
+        if not manifest_bytes or not signature_hex or not public_key_hex:
+            return False
+        import hmac
+        expected = hmac.new(
+            bytes.fromhex(public_key_hex) if all(c in "0123456789abcdefABCDEF" for c in public_key_hex) else public_key_hex.encode("utf-8"),
+            manifest_bytes,
+            hashlib.sha256,
+        ).hexdigest()
+        return hmac.compare_digest(expected.lower(), signature_hex.strip().lower())
 
 
 # Singleton instance

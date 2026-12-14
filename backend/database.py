@@ -502,6 +502,99 @@ class DatabaseManager:
                     cursor.execute("INSERT INTO contact_groups (name, description, created_at) VALUES (?, ?, ?)",
                                    ("Default", "Standard contacts list", now))
 
+                # 16. Schema Migrations Tracking
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS schema_migrations (
+                        version INTEGER PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        applied_at TEXT NOT NULL
+                    )
+                """)
+
+                # Additive contact columns (email, telegram_chat_id, custom_fields, tags, provider_eligibility, last_validation_status)
+                for col_name, col_def in [
+                    ("email", "TEXT DEFAULT ''"),
+                    ("telegram_chat_id", "TEXT DEFAULT ''"),
+                    ("custom_fields", "TEXT DEFAULT '{}'"),
+                    ("tags", "TEXT DEFAULT '[]'"),
+                    ("provider_eligibility", "TEXT DEFAULT '{}'"),
+                    ("last_validation_status", "TEXT DEFAULT 'valid'"),
+                ]:
+                    try:
+                        cursor.execute(f"ALTER TABLE contacts ADD COLUMN {col_name} {col_def}")
+                    except sqlite3.OperationalError:
+                        pass
+
+                # Additive media_assets columns (tags, pool_name, media_type)
+                for col_name, col_def in [
+                    ("tags", "TEXT DEFAULT '[]'"),
+                    ("pool_name", "TEXT DEFAULT ''"),
+                    ("media_type", "TEXT DEFAULT 'image'"),
+                ]:
+                    try:
+                        cursor.execute(f"ALTER TABLE media_assets ADD COLUMN {col_name} {col_def}")
+                    except sqlite3.OperationalError:
+                        pass
+
+                # 17. Reusable Text Variant Pools
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS text_variant_pools (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT UNIQUE NOT NULL,
+                        description TEXT DEFAULT '',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                """)
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS text_pool_variants (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        pool_id INTEGER NOT NULL,
+                        content TEXT NOT NULL,
+                        weight INTEGER DEFAULT 1,
+                        created_at TEXT NOT NULL,
+                        FOREIGN KEY (pool_id) REFERENCES text_variant_pools (id) ON DELETE CASCADE
+                    )
+                """)
+
+                # 18. Randomized Content Recipes
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS content_recipes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT UNIQUE NOT NULL,
+                        description TEXT DEFAULT '',
+                        rules_json TEXT NOT NULL,
+                        version INTEGER DEFAULT 1,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                """)
+
+                # 19. Deterministic Persisted Recipient Plans
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS campaign_recipient_plans (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        campaign_id INTEGER NOT NULL,
+                        contact_id INTEGER,
+                        phone TEXT NOT NULL,
+                        provider_id TEXT NOT NULL DEFAULT 'whatsapp_web',
+                        recipe_id INTEGER,
+                        recipe_version INTEGER DEFAULT 1,
+                        plan_seed TEXT NOT NULL,
+                        components_json TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'PLANNED',
+                        created_at TEXT NOT NULL,
+                        UNIQUE(campaign_id, phone, provider_id)
+                    )
+                """)
+                cursor.execute("CREATE INDEX IF NOT EXISTS idx_recipient_plans_campaign ON campaign_recipient_plans (campaign_id)")
+
+                # Record migration v1
+                cursor.execute(
+                    "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                    (1, "relay_v2_recipes_providers_consent", datetime.now().isoformat())
+                )
+
                 conn.commit()
 
     # --- Contact Operations ---
@@ -3291,6 +3384,238 @@ class DatabaseManager:
                     WHERE id = 1
                 """, (now, browser, profile_dir, profile_name, mode, 1 if was_authenticated else 0, now))
                 conn.commit()
+
+    # --- Text Variant Pools ---
+
+    def list_text_pools(self) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM text_variant_pools ORDER BY name ASC")
+            pools = [dict(r) for r in cursor.fetchall()]
+            for p in pools:
+                cursor.execute("SELECT * FROM text_pool_variants WHERE pool_id = ? ORDER BY id ASC", (p["id"],))
+                p["variants"] = [dict(v) for v in cursor.fetchall()]
+            return pools
+
+    def create_text_pool(self, name: str, description: str = "", variants: Optional[List[str]] = None) -> Dict[str, Any]:
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                now = datetime.now().isoformat()
+                cursor.execute(
+                    "INSERT INTO text_variant_pools (name, description, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                    (name.strip(), description.strip(), now, now)
+                )
+                pool_id = cursor.lastrowid
+                for v in (variants or []):
+                    if v and str(v).strip():
+                        cursor.execute(
+                            "INSERT INTO text_pool_variants (pool_id, content, created_at) VALUES (?, ?, ?)",
+                            (pool_id, str(v).strip(), now)
+                        )
+                conn.commit()
+                return self.get_text_pool(pool_id)
+
+    def get_text_pool(self, pool_id: int) -> Optional[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM text_variant_pools WHERE id = ?", (pool_id,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            p = dict(row)
+            cursor.execute("SELECT * FROM text_pool_variants WHERE pool_id = ? ORDER BY id ASC", (pool_id,))
+            p["variants"] = [dict(v) for v in cursor.fetchall()]
+            return p
+
+    def add_text_pool_variant(self, pool_id: int, content: str) -> Dict[str, Any]:
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                now = datetime.now().isoformat()
+                cursor.execute(
+                    "INSERT INTO text_pool_variants (pool_id, content, created_at) VALUES (?, ?, ?)",
+                    (pool_id, content.strip(), now)
+                )
+                vid = cursor.lastrowid
+                cursor.execute("UPDATE text_variant_pools SET updated_at = ? WHERE id = ?", (now, pool_id))
+                conn.commit()
+                return {"id": vid, "pool_id": pool_id, "content": content.strip(), "created_at": now}
+
+    def delete_text_pool_variant(self, variant_id: int) -> bool:
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("DELETE FROM text_pool_variants WHERE id = ?", (variant_id,))
+                conn.commit()
+                return cursor.rowcount > 0
+
+    def delete_text_pool(self, pool_id: int) -> bool:
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("DELETE FROM text_variant_pools WHERE id = ?", (pool_id,))
+                conn.commit()
+                return cursor.rowcount > 0
+
+    # --- Content Recipes ---
+
+    def list_recipes(self) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM content_recipes ORDER BY updated_at DESC")
+            rows = []
+            for r in cursor.fetchall():
+                d = dict(r)
+                try:
+                    d["rules"] = json.loads(d.get("rules_json") or "[]")
+                except Exception:
+                    d["rules"] = []
+                rows.append(d)
+            return rows
+
+    def get_recipe(self, recipe_id: int) -> Optional[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM content_recipes WHERE id = ?", (recipe_id,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            try:
+                d["rules"] = json.loads(d.get("rules_json") or "[]")
+            except Exception:
+                d["rules"] = []
+            return d
+
+    def save_recipe(self, name: str, rules: List[Dict[str, Any]], description: str = "", recipe_id: Optional[int] = None) -> Dict[str, Any]:
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                now = datetime.now().isoformat()
+                rules_json = json.dumps(rules)
+                if recipe_id:
+                    cursor.execute(
+                        "UPDATE content_recipes SET name = ?, description = ?, rules_json = ?, version = version + 1, updated_at = ? WHERE id = ?",
+                        (name.strip(), description.strip(), rules_json, now, recipe_id)
+                    )
+                    rid = recipe_id
+                else:
+                    cursor.execute(
+                        "INSERT INTO content_recipes (name, description, rules_json, version, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+                        (name.strip(), description.strip(), rules_json, now, now)
+                    )
+                    rid = cursor.lastrowid
+                conn.commit()
+                return self.get_recipe(rid)
+
+    def delete_recipe(self, recipe_id: int) -> bool:
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("DELETE FROM content_recipes WHERE id = ?", (recipe_id,))
+                conn.commit()
+                return cursor.rowcount > 0
+
+    # --- Deterministic Campaign Recipient Plans ---
+
+    def save_recipient_plan(
+        self,
+        campaign_id: int,
+        contact_id: Optional[int],
+        phone: str,
+        provider_id: str,
+        recipe_id: Optional[int],
+        recipe_version: int,
+        plan_seed: str,
+        components: List[Dict[str, Any]],
+        status: str = "PLANNED",
+    ) -> int:
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                now = datetime.now().isoformat()
+                cursor.execute("""
+                    INSERT INTO campaign_recipient_plans
+                        (campaign_id, contact_id, phone, provider_id, recipe_id, recipe_version, plan_seed, components_json, status, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(campaign_id, phone, provider_id) DO UPDATE SET
+                        components_json = excluded.components_json,
+                        recipe_id = excluded.recipe_id,
+                        recipe_version = excluded.recipe_version,
+                        plan_seed = excluded.plan_seed
+                """, (campaign_id, contact_id, phone, provider_id, recipe_id, recipe_version, plan_seed, json.dumps(components), status, now))
+                conn.commit()
+                return cursor.lastrowid
+
+    def get_recipient_plans(self, campaign_id: int) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM campaign_recipient_plans WHERE campaign_id = ? ORDER BY id ASC", (campaign_id,))
+            out = []
+            for r in cursor.fetchall():
+                d = dict(r)
+                try:
+                    d["components"] = json.loads(d.get("components_json") or "[]")
+                except Exception:
+                    d["components"] = []
+                out.append(d)
+            return out
+
+    def update_recipient_plan_components(self, plan_id: int, components: List[Dict[str, Any]], status: str) -> None:
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "UPDATE campaign_recipient_plans SET components_json = ?, status = ? WHERE id = ?",
+                    (json.dumps(components), status, plan_id)
+                )
+                conn.commit()
+
+    # --- Bulk Contact Import Confirmation ---
+
+    def confirm_contact_import(self, valid_new: List[Dict[str, Any]], merges: List[Dict[str, Any]]) -> Dict[str, int]:
+        inserted = 0
+        merged = 0
+        with _lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                now = datetime.now().isoformat()
+                for c in valid_new:
+                    cursor.execute("""
+                        INSERT INTO contacts
+                            (name, phone, email, telegram_chat_id, group_name, tags, custom_fields, consent_status, consent_source, consent_timestamp, last_validation_status, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        c.get("name", ""),
+                        c.get("phone", ""),
+                        c.get("email", ""),
+                        c.get("telegram_chat_id", ""),
+                        c.get("group_name", "Default"),
+                        json.dumps(c.get("tags", [])),
+                        json.dumps(c.get("custom_fields", {})),
+                        c.get("consent_status", "opted_in"),
+                        c.get("consent_source", "csv_import"),
+                        now,
+                        c.get("last_validation_status", "valid"),
+                        now,
+                    ))
+                    inserted += 1
+                for m in merges:
+                    inc = m.get("incoming", {})
+                    eid = m.get("existing_id")
+                    if eid:
+                        cursor.execute("""
+                            UPDATE contacts SET
+                                name = COALESCE(NULLIF(?, ''), name),
+                                email = COALESCE(NULLIF(?, ''), email),
+                                telegram_chat_id = COALESCE(NULLIF(?, ''), telegram_chat_id),
+                                group_name = COALESCE(NULLIF(?, ''), group_name)
+                            WHERE id = ?
+                        """, (inc.get("name", ""), inc.get("email", ""), inc.get("telegram_chat_id", ""), inc.get("group_name", ""), eid))
+                        merged += 1
+                conn.commit()
+        return {"inserted": inserted, "merged": merged}
 
 
 # Global singleton database manager instance

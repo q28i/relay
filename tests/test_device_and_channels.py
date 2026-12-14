@@ -278,14 +278,14 @@ def test_updater_channel_filtering(temp_identity_env):
 
     fake_releases = [
         {
-            "tag_name": "v2.1.0-dev.1",
+            "tag_name": "v2.2.0-dev.1",
             "prerelease": True,
             "draft": False,
             "body": "Dev experimental build",
             "assets": [{"name": "Relay-Setup-2.1.0-dev.1.exe", "browser_download_url": "http://example.com/dev.exe", "size": 100}]
         },
         {
-            "tag_name": "v2.1.0-beta.1",
+            "tag_name": "v2.2.0-beta.1",
             "prerelease": True,
             "draft": False,
             "body": "Beta preview build",
@@ -313,17 +313,16 @@ def test_updater_channel_filtering(temp_identity_env):
             assert stable_res["has_update"] is False
             assert stable_res["tag_name"] == "v2.0.0"
 
-            # 2. Beta channel check: should see v2.1.0-beta.1 as update
+            # 2. Beta channel check: should see v2.2.0-beta.1 as update
             beta_res = updater.check_for_updates(channel="beta")
             assert beta_res["has_update"] is True
-            assert beta_res["tag_name"] == "v2.1.0-beta.1"
+            assert beta_res["tag_name"] == "v2.2.0-beta.1"
             assert beta_res["release_channel"] == "beta"
 
-            # 3. Dev channel check: should see highest release v2.1.0-dev.1 as update (or v2.1.0-beta.1 if beta > dev)
-            # In SemVer, beta > dev, so v2.1.0-beta.1 is selected
+            # 3. Dev channel check: should see highest release v2.2.0-beta.1
             dev_res = updater.check_for_updates(channel="dev")
             assert dev_res["has_update"] is True
-            assert dev_res["tag_name"] == "v2.1.0-beta.1"
+            assert dev_res["tag_name"] == "v2.2.0-beta.1"
 
 
 def test_targeted_device_rollout_filtering(temp_identity_env):

@@ -132,6 +132,13 @@ class BackgroundJobWorker:
         enforces suppression lists, and initiates asynchronous execution or schedules dispatch.
         """
         with self._lock:
+            try:
+                from backend.updater_service import relay_updater
+                if relay_updater.is_maintenance_locked():
+                    raise RuntimeError("Relay is currently in maintenance mode for an application update. Please wait for the update to complete.")
+            except ImportError:
+                pass
+
             if self._active_job and self._active_job.get("status") in ("QUEUED", "RUNNING", "PAUSED", "SCHEDULED"):
                 raise RuntimeError("Another campaign job is already in progress or scheduled. Please pause or cancel it first.")
 
