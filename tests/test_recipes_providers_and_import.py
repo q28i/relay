@@ -143,6 +143,9 @@ def test_whatsapp_web_and_cloud_providers():
 
 
 def test_updater_maintenance_lock_and_manifest_signature():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+
     svc = RelayUpdaterService()
     assert svc.is_maintenance_locked() is False
     svc.acquire_maintenance_lock("test")
@@ -150,11 +153,21 @@ def test_updater_maintenance_lock_and_manifest_signature():
     svc.release_maintenance_lock()
     assert svc.is_maintenance_locked() is False
 
-    manifest = b'{"version":"2.1.0","sha256":"abc"}'
-    key = "test-public-verify-key"
-    sig = hmac.new(key.encode("utf-8"), manifest, hashlib.sha256).hexdigest()
-    assert RelayUpdaterService.verify_manifest_signature(manifest, sig, key) is True
-    assert RelayUpdaterService.verify_manifest_signature(manifest, "bad-sig", key) is False
+    # Verify trigger_update_installer does not deadlock and releases lock on missing installer
+    ok, _ = svc.trigger_update_installer()
+    assert ok is False
+    assert svc.is_maintenance_locked() is False
+
+    # Genuine Ed25519 asymmetric signature verification
+    priv = Ed25519PrivateKey.generate()
+    pub_hex = priv.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    ).hex()
+    manifest = b'{"version":"2.1.1","sha256":"abc"}'
+    sig_hex = priv.sign(manifest).hex()
+    assert RelayUpdaterService.verify_manifest_signature(manifest, sig_hex, pub_hex) is True
+    assert RelayUpdaterService.verify_manifest_signature(manifest, "00" * 64, pub_hex) is False
 
 
 def test_end_to_end_import_recipe_dry_run_and_persisted_plan():

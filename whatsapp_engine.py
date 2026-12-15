@@ -13,7 +13,7 @@ import re
 import time
 import random
 import urllib.parse
-from typing import List, Dict, Callable, Optional
+from typing import List, Dict, Callable, Optional, Any
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait

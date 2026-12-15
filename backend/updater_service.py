@@ -29,7 +29,7 @@ from logger import get_logger
 
 logger = get_logger("RelayUpdater")
 
-CURRENT_VERSION = "2.1.0"
+CURRENT_VERSION = "2.1.1"
 DEFAULT_GITHUB_REPO = "q28i/relay"
 
 PRERELEASE_RANKS = {"dev": 1, "alpha": 2, "beta": 3, "rc": 4, "": 10}
@@ -138,7 +138,7 @@ class RelayUpdaterService:
 
     def __init__(self, repo: str = DEFAULT_GITHUB_REPO):
         self.repo = repo
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._is_checking = False
         self._is_downloading = False
         self._download_progress: int = 0
@@ -481,6 +481,7 @@ class RelayUpdaterService:
             installer_path = self._downloaded_installer
 
         if not installer_path or not os.path.isfile(installer_path):
+            self.release_maintenance_lock()
             return False, "No verified installer found. Please download update first."
 
         cmd = [installer_path]
@@ -504,6 +505,7 @@ class RelayUpdaterService:
             threading.Thread(target=delayed_exit, daemon=True).start()
             return True, "Update installer launched. Relay will now exit to complete the upgrade."
         except Exception as e:
+            self.release_maintenance_lock()
             logger.error(f"Failed to launch update installer: {e}")
             return False, f"Failed to launch installer: {e}"
 
@@ -530,18 +532,18 @@ class RelayUpdaterService:
     @staticmethod
     def verify_manifest_signature(manifest_bytes: bytes, signature_hex: str, public_key_hex: str) -> bool:
         """
-        Verifies an update manifest signature using HMAC-SHA256 / Ed25519-compatible
-        keyed verification. Never embeds private signing keys in the client.
+        Verifies an update manifest signature using genuine asymmetric Ed25519
+        public-key cryptography. Private signing keys are never embedded in the client.
         """
         if not manifest_bytes or not signature_hex or not public_key_hex:
             return False
-        import hmac
-        expected = hmac.new(
-            bytes.fromhex(public_key_hex) if all(c in "0123456789abcdefABCDEF" for c in public_key_hex) else public_key_hex.encode("utf-8"),
-            manifest_bytes,
-            hashlib.sha256,
-        ).hexdigest()
-        return hmac.compare_digest(expected.lower(), signature_hex.strip().lower())
+        try:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+            pub_key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(public_key_hex.strip()))
+            pub_key.verify(bytes.fromhex(signature_hex.strip()), manifest_bytes)
+            return True
+        except Exception:
+            return False
 
 
 # Singleton instance
