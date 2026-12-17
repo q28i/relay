@@ -139,6 +139,7 @@ def test_smart_detection_distinguishes_other_profiles():
 
     with patch('psutil.process_iter', return_value=[mock_proc]), \
          patch('browser_manager.has_visible_window', return_value=True), \
+         patch('browser_manager.is_profile_automation_supported', return_value=(True, "", "130.0.0.0")), \
          patch('os.path.isfile', return_value=True), \
          patch('os.path.isdir', return_value=True), \
          patch('os.path.exists', return_value=False):
@@ -173,6 +174,7 @@ def test_smart_detection_identifies_active_in_relay():
 
     with patch('psutil.process_iter', return_value=[mock_proc]), \
          patch('browser_manager.has_visible_window', return_value=True), \
+         patch('browser_manager.is_profile_automation_supported', return_value=(True, "", "130.0.0.0")), \
          patch('os.path.isfile', return_value=True), \
          patch('os.path.isdir', return_value=True), \
          patch('os.path.exists', return_value=False), \
