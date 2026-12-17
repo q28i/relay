@@ -29,7 +29,7 @@ from logger import get_logger
 
 logger = get_logger("RelayUpdater")
 
-CURRENT_VERSION = "2.1.2"
+CURRENT_VERSION = "2.1.4"
 DEFAULT_GITHUB_REPO = "q28i/relay"
 
 PRERELEASE_RANKS = {"dev": 1, "alpha": 2, "beta": 3, "rc": 4, "": 10}

@@ -1,88 +1,83 @@
-# Relay — WhatsApp Automation & Campaign Relay
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/relay-hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/relay-hero-light.svg">
+    <img alt="Relay — Local Messaging Dispatcher" src="docs/assets/readme/relay-hero-light.svg" width="100%">
+  </picture>
+</p>
 
-Relay is a local, resilient WhatsApp automation platform designed for personalized outreach, customer notifications, and media delivery directly through persistent Chromium browser sessions.
+<p align="center">
+  <img alt="Connect. Compose. Deliver." src="docs/assets/readme/relay-animation.svg" width="100%">
+</p>
 
----
+<p align="center">
+  <a href="https://github.com/q28i/relay/releases/latest"><img src="https://img.shields.io/github/v/release/q28i/relay?style=flat-square&color=0d9488" alt="Latest Release"></a>
+  <a href="https://github.com/q28i/relay/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/q28i/relay/release.yml?style=flat-square" alt="CI Status"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0f172a?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square" alt="Python 3.11+">
+  <a href="https://github.com/q28i/relay/releases"><img src="https://img.shields.io/github/downloads/q28i/relay/total?style=flat-square" alt="Downloads"></a>
+</p>
 
-## Technical Overview & Documentation Hub
-
-Comprehensive architectural specifications, incident post-mortems, testing runbooks, and operational guides are maintained in the [`docs/`](docs/) directory:
-
-- **[Desktop Installation Guide (`docs/INSTALLATION.md`)](docs/INSTALLATION.md)**: 1-click installer setup, system requirements, per-user `%LOCALAPPDATA%` architecture.
-- **[Self-Update System (`docs/UPDATING.md`)](docs/UPDATING.md)**: GitHub Releases API integration, active-campaign protection, data preservation guarantee.
-- **[Release & Publishing Runbook (`docs/RELEASING.md`)](docs/RELEASING.md)**: Semantic versioning, GitHub Actions CI/CD release workflow, and checksum verification.
-- **[Packaging Architecture (`docs/PACKAGING.md`)](docs/PACKAGING.md)**: PyInstaller onedir bundle, Inno Setup 6 LZMA2 ultra compression, and runtime storage isolation.
-- **[Troubleshooting Guide (`docs/TROUBLESHOOTING.md`)](docs/TROUBLESHOOTING.md)**: SmartScreen advisories, browser lock handling, and dynamic port failover.
-- **[System Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)**: Full component specification, FastAPI backend, SQLite schema, and 5 interactive Mermaid lifecycle diagrams.
-- **[WhatsApp Media Pipeline (`docs/WHATSAPP_MEDIA_PIPELINE.md`)](docs/WHATSAPP_MEDIA_PIPELINE.md)**: Forensic history of the Sticker Bug, dynamic file input interception via `HTMLInputElement.prototype.click`, and zero-silent-drop caption enforcement.
-- **[Dispatch Engine (`docs/DISPATCH_ENGINE.md`)](docs/DISPATCH_ENGINE.md)**: Campaign creation, anti-ban pacing jitter, session locking, durable queue recovery, and failure isolation.
-- **[Browser Session Management (`docs/BROWSER_SESSIONS.md`)](docs/BROWSER_SESSIONS.md)**: Persistent dedicated session (`whatsapp_browser_session/`), Chromium 136+ compatibility, cached driver resolution, and conflict resolution.
-- **[Device Identity & Diagnostics (`docs/DEVICE_IDENTITY.md`)](docs/DEVICE_IDENTITY.md)**: Persistent UUIDv4 installation ID, local hardware diagnostics, privacy redaction, and developer enrollment.
-- **[Update Channels & Targeted Rollouts (`docs/UPDATE_CHANNELS.md`)](docs/UPDATE_CHANNELS.md)**: Stable/Beta/Dev release streams, SemVer 2.0.0 model, targeted developer rollouts, and SQLite campaign protection.
-- **[Portability Audit (`docs/PORTABILITY_AUDIT.md`)](docs/PORTABILITY_AUDIT.md)**: Forensic audit of clean-PC assumptions, missing runtimes, driver caching, and network isolation.
-- **[Compatibility Matrix (`docs/COMPATIBILITY_MATRIX.md`)](docs/COMPATIBILITY_MATRIX.md)**: 18-environment matrix across Windows 10/11 editions, runtimes, and browsers.
-- **[Incident History & Defect Ledger (`docs/INCIDENT_HISTORY.md`)](docs/INCIDENT_HISTORY.md)**: Chronological record of 17 historical engineering defects, root causes, and verified fixes.
-- **[Operator & User Guide (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)**: Step-by-step instructions for importing contacts, building templates, launching campaigns, and monitoring activity.
-- **[Testing & Verification Framework (`docs/TESTING.md`)](docs/TESTING.md)**: Test suite organization, database isolation, automated tests, and regression checklists.
-- **[Security & Safety Policy (`docs/SECURITY.md`)](docs/SECURITY.md)**: Local credential boundaries, phone number privacy masking, opt-out suppression, and anti-ban limits.
+<p align="center">
+  <a href="https://github.com/q28i/relay/releases/latest"><strong>Download Relay for Windows (x64)</strong></a>
+</p>
 
 ---
 
-## Core Capabilities
+## Quick Start (Windows Installer)
 
-- **Unified Photo & Caption Delivery**: Dispatches authentic photographic media attachments with bound captions (`image_with_caption`), strictly bypassing WhatsApp's sticker workflow.
-- **Persistent Dedicated Browser Sessions**: Stores WhatsApp Web authentication tokens locally in `whatsapp_browser_session/`. Scan the QR code once; sessions reconnect automatically across restarts.
-- **Anti-Ban Pacing & Jitter**: Emulates natural human typing rhythms with configurable randomized delay intervals (8–15s), batch cooldown pauses (60–90s per 20 sends), and daily volume caps.
-- **Organic Content Personalization**: Resolves curly-bracket Spintax (`{Hi|Hello|Hey}`) and dynamic contact variables (`{name}`, `{phone}`) so that no two outgoing messages are textually identical.
-- **Durable State & Duplicate Prevention**: Backed by SQLite. Any unconfirmed send automatically transitions the campaign to `RECONCILIATION_REQUIRED`, halting execution to protect against duplicate messaging.
-
----
-
-## Technology Stack
-
-- **Backend**: Python 3.10+ (FastAPI, Uvicorn ASGI, Pydantic)
-- **Automation Harness**: Selenium WebDriver 4.x controlling Google Chrome / Microsoft Edge / Brave
-- **Database**: Local SQLite 3 with thread-safe locking and durable audit logs
-- **Frontend**: Vanilla JavaScript SPA (ES6+), HTML5, CSS3, WebSockets
-- **Testing**: `pytest` (236 automated unit, regression, and DOM-mocking tests)
+1. **Download** `Relay-Setup-vX.Y.Z-Windows-x64.exe` from [GitHub Releases](https://github.com/q28i/relay/releases/latest).
+2. **Install** — per-user installation into `%LOCALAPPDATA%\Programs\Relay` (no admin or Python required).
+3. **Open** Relay from the Start Menu or Desktop shortcut.
+4. **Connect** WhatsApp via the in-dashboard QR code or persistent browser profile.
 
 ---
 
-## Quick Start
+## Source Setup (One-Click)
 
-### 1. Requirements
-- Windows 10/11
-- Python 3.10 or higher
-- Google Chrome (or Microsoft Edge / Brave)
+If you downloaded the source ZIP or cloned the repository on Windows:
 
-### 2. Launch Web Dashboard
-From the project root, start the local server:
-```bash
-python web_run.py --no-browser
-```
-*(Or double-click `start_dashboard.bat`).*
-
-Open your browser and navigate to:
-```text
-http://127.0.0.1:8000
+```powershell
+# Double-click or run:
+Start-Relay.bat
 ```
 
-### 3. Connect WhatsApp
-1. In the Web Dashboard, click **Start Relay Session**.
-2. A dedicated Chrome browser will open to `https://web.whatsapp.com`.
-3. Link your phone by scanning the QR code once. The session status will turn green (**Active in Relay**).
-
-### 4. Run Automated Tests
-Execute the full test suite from the repository root:
-```bash
-pytest
-```
-*Current test status: 236 passed, 0 failed.*
+`Start-Relay.bat` automatically detects Python 3.10+, creates `.venv`, installs `requirements.txt`, runs `pip check` and an import smoke test, and launches Relay.
 
 ---
 
-## Known Operational Boundaries
+## Verified Capabilities
 
-1. **Unofficial Automation**: Relay automates the official WhatsApp Web frontend using Selenium WebDriver. It does not use WhatsApp's official Cloud API. Dispatches must adhere to conservative pacing and recipient opt-in rules.
-2. **Single Active Web Session**: WhatsApp permits only one active WhatsApp Web browser tab per phone number at any given moment. Opening WhatsApp Web elsewhere will disconnect the automation session.
-3. **Desktop Viewport Requirement**: WhatsApp Web collapses into a mobile drawer layout if viewport width falls below 1024px. Relay automatically launches Chrome with `--window-size=1920,1080` to guarantee UI stability.
+- **Local Messaging Workspace**: FastAPI + SQLite (WAL) + lightweight vanilla HTML/CSS/JS dashboard.
+- **Contact Management**: Manual entry, CSV/XLSX import with column mapping, duplicate detection, audience groups, consent tracking, and global suppression.
+- **Content & Mixed-Media Recipes**: Reusable text variant pools, media collections (images, videos, PDFs/documents), and deterministic seeded recipient plans persisted before dispatch.
+- **WhatsApp Web Automation**: Dedicated persistent browser profile, Photos & Videos upload routing (never sticker input), caption verification, sequential dispatch, and `UNCERTAIN` non-retry protection.
+- **Automatic Updates**: GitHub Releases integration with SemVer channel filtering, SHA-256 checksums, Ed25519 manifest signature verification, and race-safe maintenance locking.
+- **Optional Opt-In Crash Reporting**: Sanitized diagnostics via Cloudflare Worker (`relay-crash-reporter`) with local offline queue.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Local Dashboard (SPA)"] --> API["FastAPI (127.0.0.1:8000)"]
+    API --> DB["SQLite (WAL) + Queue"]
+    DB --> Worker["Sequential Job Worker"]
+    Worker --> WA["WhatsApp Web (Selenium)"]
+    API -. "Updates" .-> GH["GitHub Releases"]
+    API -. "Opt-In Diagnostics" .-> CF["Cloudflare Worker"]
+```
+
+---
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [User Guide](docs/USER_GUIDE.md)
+- [WhatsApp Media Pipeline](docs/WHATSAPP_MEDIA_PIPELINE.md)
+- [Dispatch Engine](docs/DISPATCH_ENGINE.md)
+- [Content Recipes](docs/CONTENT_RECIPES.md)
+- [Providers](docs/PROVIDERS.md)
+- [Updating](docs/UPDATING.md) &amp; [Releasing](docs/RELEASING.md)
+- [Security](docs/SECURITY.md) &amp; [Troubleshooting](docs/TROUBLESHOOTING.md)
