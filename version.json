@@ -1,16 +1,15 @@
 {
-    "version": "2.1.8",
-    "release_date": "2026-12-15",
-    "min_python_version": "3.8",
+    "version": "3.0.0-beta.1",
+    "release_date": "2026-12-18",
+    "min_python_version": "3.11",
     "developer_device": "DEV-A723A0AA431176BD",
     "changelog": [
-        "Added In-App Excel Sheet Editor with Real-time Editing & Quick-Paste",
-        "Added Hardware Device ID Identification & Developer Whitelist Logging",
-        "Added Auto-Updater with GitHub & Cloudflare remote distribution",
-        "Dual GUI mode: Simplified 3-step dashboard & Power-user Developer Mode",
-        "Sanitized codebase for shipping with 1-click Python & dependency installer"
+        "Relay Studio design system, collapsible workspace shell, and Command Center",
+        "Strict Host/Origin DNS-rebinding & CSRF protection on local API",
+        "Transactional PRAGMA user_version SQLite migrations with sqlite3.backup() snapshots",
+        "Default-deny SemVer prerelease channel isolation and verified auto-updater"
     ],
-    "download_url": "https://github.com/ainttyug/whatsapp-bulk-messenger/releases/download/v1.2.0/whatsapp-bulk-messenger-v1.2.0.zip",
-    "asset_name": "whatsapp-bulk-messenger-v1.2.0.zip",
+    "download_url": "https://github.com/q28i/relay/releases",
+    "asset_name": "Relay-Setup-v3.0.0-beta.1-Windows-x64.exe",
     "sha256": "45709308e746a14786b9375c5171ab4b07353db6ab49c68c2e23db369daf10a8"
 }

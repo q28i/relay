@@ -596,6 +596,49 @@ class DatabaseManager:
                 )
 
                 conn.commit()
+                self._run_versioned_migrations(conn)
+
+    def create_backup_snapshot(self, label: str = "pre_migration") -> Optional[str]:
+        """Creates a consistent online SQLite backup snapshot using sqlite3.Connection.backup()."""
+        if not self.db_path or self.db_path == ":memory:" or not os.path.isfile(self.db_path):
+            return None
+        backup_dir = os.path.join(os.path.dirname(os.path.abspath(self.db_path)), "backups")
+        os.makedirs(backup_dir, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        backup_path = os.path.join(backup_dir, f"relay_{label}_{stamp}.db.bak")
+        src = self.get_connection()
+        dst = sqlite3.connect(backup_path)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        return backup_path
+
+    def _run_versioned_migrations(self, conn: sqlite3.Connection) -> None:
+        """Runs transactional PRAGMA user_version migrations with automatic pre-migration backup."""
+        cursor = conn.cursor()
+        current_ver = cursor.execute("PRAGMA user_version").fetchone()[0]
+        target_ver = 2
+        if current_ver >= target_ver:
+            return
+        if current_ver > 0:
+            self.create_backup_snapshot(label=f"v{current_ver}_to_v{target_ver}")
+        if current_ver < 2:
+            # v2: Relay Studio workspace preferences & migration metadata
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS studio_preferences (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            cursor.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                (2, "relay_studio_v3_preferences", datetime.now().isoformat())
+            )
+            cursor.execute("PRAGMA user_version = 2")
+            conn.commit()
 
     # --- Contact Operations ---
 

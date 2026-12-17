@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d9488">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Relay — Messaging Dispatcher</title>
+  <title>Relay Studio — WhatsApp Automation Workspace</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
   <link rel="manifest" href="/manifest.json">
   <!-- Immediate theme bootstrap to avoid flash of incorrect theme -->
@@ -24,6 +24,7 @@
   </script>
   <!-- Open source dashboard foundation: Tabler (tabler/tabler) - MIT License -->
   <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/studio-tokens.css">
 </head>
 <body>
   <!-- Void Subtle Particle Atmosphere -->
@@ -33,48 +34,64 @@
   <aside class="app-sidebar">
     <div class="sidebar-brand">
       <div class="brand-symbol">R</div>
-      <div>
-        <div class="brand-text">Relay</div>
-        <div style="font-size: 0.68rem; color: var(--text-muted); line-height: 1;">Local Dispatcher</div>
+      <div class="brand-meta">
+        <div class="brand-text">Relay Studio</div>
+        <div style="font-size: 0.68rem; color: var(--text-muted); line-height: 1;">Automation Workspace</div>
       </div>
+      <button type="button" id="btn-sidebar-collapse" class="sidebar-collapse-btn" title="Toggle sidebar" aria-label="Toggle sidebar">⇄</button>
     </div>
 
     <ul class="sidebar-nav">
+      <li class="nav-group-label">Workspace</li>
       <li>
-        <button class="nav-link active" data-tab="templates" onclick="app.navigate('templates')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-          Templates
+        <button class="nav-link" data-tab="dashboard" onclick="app.navigate('dashboard')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          <span class="nav-label">Command Center</span>
         </button>
       </li>
       <li>
         <button class="nav-link" data-tab="contacts" onclick="app.navigate('contacts')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-          Contacts
+          <span class="nav-label">Audience</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-link active" data-tab="templates" onclick="app.navigate('templates')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          <span class="nav-label">Message Studio</span>
         </button>
       </li>
       <li>
         <button class="nav-link" data-tab="media" onclick="app.navigate('media')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-          Media Library
+          <span class="nav-label">Asset Library</span>
         </button>
       </li>
+      <li class="nav-group-label">Automation</li>
       <li>
         <button class="nav-link" data-tab="campaigns" onclick="app.navigate('campaigns')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-          Campaigns
+          <span class="nav-label">Campaigns & Dispatch</span>
         </button>
       </li>
+      <li class="nav-group-label">System</li>
       <li>
         <button class="nav-link" data-tab="settings" onclick="app.navigate('settings')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-          Settings
+          <span class="nav-label">Control Panel & Accounts</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-link" data-tab="support" onclick="app.navigate('support')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          <span class="nav-label">Support Center</span>
         </button>
       </li>
     </ul>
 
     <div class="sidebar-footer">
-      <span id="sidebar-version-label">Relay v2.1.6 · Local</span>
-      <span id="ws-indicator" style="font-size: 0.72rem; color: var(--text-muted);">Ready</span>
+      <span id="sidebar-version-label" class="sidebar-footer-meta">Relay Studio · Local</span>
+      <span id="ws-indicator" class="sidebar-footer-meta" style="font-size: 0.72rem; color: var(--text-muted);">Ready</span>
     </div>
   </aside>
 
@@ -382,6 +399,33 @@
       </div>
 
       <!-- Small 3-Action "Get Started" Panel (Shown only when app is empty/incomplete) -->
+      <div class="studio-kpi-grid" id="studio-command-center-kpis">
+        <div class="studio-kpi-card">
+          <div class="studio-kpi-label">WhatsApp</div>
+          <div class="studio-kpi-value" id="cc-wa-status">Checking...</div>
+          <div class="studio-kpi-sub" id="cc-wa-sub">Relay Studio</div>
+        </div>
+        <div class="studio-kpi-card">
+          <div class="studio-kpi-label">Audience</div>
+          <div class="studio-kpi-value" id="cc-contacts-count">—</div>
+          <div class="studio-kpi-sub">Total contacts</div>
+        </div>
+        <div class="studio-kpi-card">
+          <div class="studio-kpi-label">Message Studio</div>
+          <div class="studio-kpi-value" id="cc-templates-count">—</div>
+          <div class="studio-kpi-sub"><span id="cc-media-count">—</span> media assets</div>
+        </div>
+        <div class="studio-kpi-card">
+          <div class="studio-kpi-label">Campaigns</div>
+          <div class="studio-kpi-value" id="cc-campaigns-active">0</div>
+          <div class="studio-kpi-sub" id="cc-campaigns-total">Active / queued</div>
+        </div>
+        <div class="studio-kpi-card">
+          <div class="studio-kpi-label">Updates</div>
+          <div class="studio-kpi-value" id="cc-update-status" style="font-size: 1.15rem;">Checking...</div>
+          <div class="studio-kpi-sub" id="cc-update-channel">Channel: beta</div>
+        </div>
+      </div>
       <div class="get-started-panel" id="first-run-guide-card" style="display: none;">
         <div class="get-started-header">
           <div>
@@ -940,6 +984,41 @@
     <!-- SECTION COMPATIBILITY ALIASES (HIDDEN) -->
     <div id="tab-messages" style="display: none;"></div>
     <div id="tab-activity" style="display: none;"></div>
+
+    <!-- SECTION: SUPPORT CENTER -->
+    <section class="page-container" id="tab-support">
+      <div class="studio-split-grid">
+        <div class="studio-panel">
+          <div class="studio-panel-title">Relay Studio Diagnostics &amp; Support</div>
+          <div class="studio-kpi-grid" style="margin-bottom: 12px;">
+            <div class="studio-kpi-card">
+              <div class="studio-kpi-label">Version</div>
+              <div class="studio-kpi-value" id="support-version">v3.0.0-beta.1</div>
+            </div>
+            <div class="studio-kpi-card">
+              <div class="studio-kpi-label">Update Channel</div>
+              <div class="studio-kpi-value" id="support-channel" style="font-size: 1.15rem;">beta</div>
+            </div>
+          </div>
+          <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px;">
+            <strong>Device ID:</strong> <code id="support-device-id">Loading...</code>
+          </div>
+          <div class="studio-action-bar">
+            <button type="button" class="btn btn-primary btn-sm" onclick="app.exportDiagnostics && app.exportDiagnostics()">Export Diagnostic Report</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="app.navigate('settings')">Open Control Panel</button>
+          </div>
+        </div>
+        <div class="studio-panel">
+          <div class="studio-panel-title">Privacy &amp; Safety Guarantees</div>
+          <ul style="font-size: 0.85rem; color: var(--text-secondary); padding-left: 18px; line-height: 1.65;">
+            <li>WhatsApp sessions live strictly in your isolated local Relay profile.</li>
+            <li>Diagnostic exports automatically redact cookies, QR codes, phone numbers, and tokens.</li>
+            <li>Uncertain deliveries are never auto-retried without reconciliation.</li>
+            <li>Updates require verified SHA-256 checksums before execution.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
 
     <!-- SECTION 6: SETTINGS -->
     <section class="page-container" id="tab-settings">
@@ -3011,5 +3090,6 @@
 
   <!-- App Script -->
   <script src="/static/app.js?v=20261105_0332"></script>
+  <script type="module" src="/static/studio-shell.js"></script>
 </body>
 </html>

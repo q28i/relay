@@ -348,11 +348,13 @@ class WhatsAppDashboardApp {
     });
 
     const titles = {
-      templates: 'Templates',
-      contacts: 'Contacts',
-      media: 'Media Library',
-      campaigns: 'Campaigns',
-      settings: 'Settings'
+      dashboard: 'Command Center',
+      templates: 'Message Studio',
+      contacts: 'Audience',
+      media: 'Asset Library',
+      campaigns: 'Campaigns & Dispatch',
+      settings: 'Control Panel & Accounts',
+      support: 'Support Center'
     };
     const heading = document.getElementById('page-heading');
     if (heading) heading.textContent = titles[tabName] || 'Templates';
@@ -6311,7 +6313,7 @@ class WhatsAppDashboardApp {
       const h = await this.api('/api/health', { silent: true });
       const lbl = document.getElementById('sidebar-version-label');
       if (lbl && h && h.version) {
-        lbl.textContent = `Relay v${h.version} · Local`;
+        lbl.textContent = `Relay Studio v${h.version} · Local`;
       }
     } catch (e) {}
   }

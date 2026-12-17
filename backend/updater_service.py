@@ -29,7 +29,7 @@ from logger import get_logger
 
 logger = get_logger("RelayUpdater")
 
-CURRENT_VERSION = "2.1.8"
+CURRENT_VERSION = "3.0.0-beta.1"
 DEFAULT_GITHUB_REPO = "q28i/relay"
 
 PRERELEASE_RANKS = {"dev": 1, "alpha": 2, "beta": 3, "rc": 4, "": 10}
@@ -101,11 +101,12 @@ class SemVer:
         return self.prerelease_type == ""
 
     def get_channel(self) -> str:
-        if self.prerelease_type in ("dev", "alpha"):
-            return "dev"
+        if not self.prerelease_type:
+            return "stable"
         if self.prerelease_type in ("beta", "rc"):
             return "beta"
-        return "stable"
+        # Default-deny: unknown prerelease tags (e.g. 'preview', 'dev', 'alpha') never leak into 'stable'
+        return "dev"
 
     def _sort_key(self) -> Tuple[int, int, int, int, int]:
         rank = PRERELEASE_RANKS.get(self.prerelease_type, 0)

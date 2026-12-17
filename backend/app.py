@@ -97,10 +97,10 @@ async def lifespan(app: FastAPI):
         cfg.profile_name = target_name
         cm.save_config(cfg)
 
-        # Check session directory
-        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        # Check session directory (always in user-writable data dir, never repo root)
+        from backend.paths import get_user_data_dir
         if target_p == "__dedicated__":
-            target_path = os.path.join(base_dir, "whatsapp_browser_session")
+            target_path = os.path.join(get_user_data_dir(), "whatsapp_browser_session")
         else:
             b_info = BrowserManager.BROWSERS.get(target_b, {})
             target_path = os.path.join(b_info.get("user_data_path", ""), target_p)

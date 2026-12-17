@@ -84,6 +84,26 @@ class AuthMiddleware(BaseHTTPMiddleware):
     }
 
     async def dispatch(self, request: Request, call_next):
+        # 0. DNS Rebinding & Cross-Origin CSRF protection for local mode
+        allowed_local_hosts = {"127.0.0.1", "localhost", "::1", "[::1]", "testserver", "testclient"}
+        host_header = (request.headers.get("Host") or "").strip().lower()
+        if host_header:
+            host_only = host_header.rsplit(":", 1)[0] if not host_header.startswith("[") else host_header.split("]", 1)[0] + "]"
+            if not is_auth_enabled() and host_only not in allowed_local_hosts:
+                logger.warning(f"Rejected request with untrusted Host header: {host_header}")
+                return JSONResponse(status_code=403, content={"detail": "Untrusted Host header."})
+
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            origin = (request.headers.get("Origin") or "").strip().lower()
+            if origin and origin != "null":
+                from urllib.parse import urlparse
+                parsed_origin = urlparse(origin)
+                origin_host = (parsed_origin.hostname or "").lower()
+                if origin_host and origin_host not in allowed_local_hosts:
+                    if not host_header or origin_host != host_header.rsplit(":", 1)[0]:
+                        logger.warning(f"Rejected cross-origin mutating request from Origin: {origin}")
+                        return JSONResponse(status_code=403, content={"detail": "Cross-origin request rejected."})
+
         # 1. If auth is not enabled, bypass immediately
         if not is_auth_enabled():
             request.state.user = {
