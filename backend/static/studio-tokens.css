@@ -45,6 +45,34 @@ textarea:focus-visible {
   width: var(--studio-sidebar-collapsed);
 }
 
+.app-sidebar.collapsed + .app-main {
+  margin-left: var(--studio-sidebar-collapsed);
+}
+
+@media (max-width: 768px) {
+  .app-sidebar.collapsed {
+    width: 100%;
+  }
+  .app-sidebar.collapsed + .app-main {
+    margin-left: 0;
+  }
+  .toolbar,
+  .card-header,
+  .radio-card-group,
+  #tab-contacts div[style*="display: flex"] {
+    flex-wrap: wrap !important;
+    gap: 8px;
+  }
+  #tab-settings div[style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
+  .radio-card {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+}
+
 .app-sidebar.collapsed .brand-meta,
 .app-sidebar.collapsed .nav-group-label,
 .app-sidebar.collapsed .nav-label,

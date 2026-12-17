@@ -55,7 +55,7 @@ export class RelayStudioShell {
   async refreshCommandCenter() {
     const [health, contacts, templates, media, campaigns, updates] = await Promise.all([
       this._fetchJson('/api/health'),
-      this._fetchJson('/api/contacts/count'),
+      this._fetchJson('/api/contacts?limit=1'),
       this._fetchJson('/api/templates'),
       this._fetchJson('/api/media'),
       this._fetchJson('/api/campaigns'),
@@ -73,8 +73,17 @@ export class RelayStudioShell {
       setText('cc-wa-sub', health.version ? `Relay Studio v${health.version}` : 'Local Workspace');
     }
 
-    if (contacts && typeof contacts.count === 'number') {
-      setText('cc-contacts-count', contacts.count);
+    if (contacts) {
+      const total = typeof contacts.total === 'number'
+        ? contacts.total
+        : typeof contacts.count === 'number'
+        ? contacts.count
+        : Array.isArray(contacts.contacts)
+        ? contacts.contacts.length
+        : Array.isArray(contacts)
+        ? contacts.length
+        : '—';
+      setText('cc-contacts-count', total);
     }
 
     if (Array.isArray(templates)) {
@@ -103,9 +112,9 @@ export class RelayStudioShell {
   }
 
   async refreshSupportCenter() {
-    const [health, identity] = await Promise.all([
+    const [health, updates] = await Promise.all([
       this._fetchJson('/api/health'),
-      this._fetchJson('/api/device/identity'),
+      this._fetchJson('/api/updates/status'),
     ]);
 
     const setText = (id, text) => {
@@ -116,9 +125,9 @@ export class RelayStudioShell {
     if (health) {
       setText('support-version', `v${health.version || '3.0.0-beta.1'}`);
     }
-    if (identity) {
-      setText('support-device-id', identity.installation_id || 'Unavailable');
-      setText('support-channel', identity.update_channel || 'stable');
+    if (updates) {
+      setText('support-device-id', updates.installation_id || 'Unavailable');
+      setText('support-channel', updates.channel || 'beta');
     }
   }
 }

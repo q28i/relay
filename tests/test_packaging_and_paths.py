@@ -138,7 +138,7 @@ class TestUpdaterService:
         mock_response.read.return_value = json.dumps(mock_payload).encode("utf-8")
         mock_urlopen.return_value.__enter__.return_value = mock_response
 
-        with patch.dict(os.environ, {"RELAY_USER_DATA_DIR": str(tmp_path)}):
+        with patch("backend.updater_service.CURRENT_VERSION", "2.1.0"), patch.dict(os.environ, {"RELAY_USER_DATA_DIR": str(tmp_path)}):
             res = service.check_for_updates()
             assert res["has_update"] is True
             assert res["tag_name"] == "v2.2.0"
@@ -159,7 +159,7 @@ class TestUpdaterService:
         mock_response.read.return_value = json.dumps(mock_payload).encode("utf-8")
         mock_urlopen.return_value.__enter__.return_value = mock_response
 
-        with patch.dict(os.environ, {"RELAY_USER_DATA_DIR": str(tmp_path)}):
+        with patch("backend.updater_service.CURRENT_VERSION", "2.1.0"), patch.dict(os.environ, {"RELAY_USER_DATA_DIR": str(tmp_path)}):
             res = service.check_for_updates()
             assert res["has_update"] is False
 

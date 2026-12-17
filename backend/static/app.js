@@ -337,7 +337,7 @@ class WhatsAppDashboardApp {
   }
 
   navigate(tabName) {
-    if (tabName === 'dashboard' || tabName === 'messages') tabName = 'templates';
+    if (tabName === 'messages') tabName = 'templates';
     if (tabName === 'activity') tabName = 'campaigns';
     this.currentTab = tabName;
     document.querySelectorAll('.app-sidebar .nav-link').forEach(btn => {

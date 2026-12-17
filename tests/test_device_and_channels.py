@@ -300,7 +300,7 @@ def test_updater_channel_filtering(temp_identity_env):
         }
     ]
 
-    with patch.object(updater, "_get_auth_headers", return_value={}):
+    with patch("backend.updater_service.CURRENT_VERSION", "2.1.0"), patch.object(updater, "_get_auth_headers", return_value={}):
         with patch("urllib.request.urlopen") as mock_url:
             mock_resp = MagicMock()
             mock_resp.status = 200
@@ -308,7 +308,7 @@ def test_updater_channel_filtering(temp_identity_env):
             mock_resp.__enter__.return_value = mock_resp
             mock_url.return_value = mock_resp
 
-            # 1. Stable channel check: should only see stable v2.0.0 (has_update=False since current is 2.0.0)
+            # 1. Stable channel check: should only see stable v2.0.0 (has_update=False since current is 2.1.0)
             stable_res = updater.check_for_updates(channel="stable")
             assert stable_res["has_update"] is False
             assert stable_res["tag_name"] == "v2.0.0"
@@ -348,7 +348,7 @@ def test_targeted_device_rollout_filtering(temp_identity_env):
         }
     ]
 
-    with patch("backend.device_identity.device_identity_manager.get_device_identity", return_value=mgr.get_device_identity()):
+    with patch("backend.updater_service.CURRENT_VERSION", "2.1.0"), patch("backend.device_identity.device_identity_manager.get_device_identity", return_value=mgr.get_device_identity()):
         with patch.object(updater, "_get_auth_headers", return_value={}):
             with patch("urllib.request.urlopen") as mock_url:
                 mock_resp = MagicMock()
@@ -379,7 +379,7 @@ def test_targeted_device_rollout_filtering(temp_identity_env):
             "assets": [{"name": "Relay-Setup-2.0.0.exe", "browser_download_url": "http://example.com/stable.exe", "size": 100}]
         }
     ]
-    with patch("backend.device_identity.device_identity_manager.get_device_identity", return_value=mgr.get_device_identity()):
+    with patch("backend.updater_service.CURRENT_VERSION", "2.1.0"), patch("backend.device_identity.device_identity_manager.get_device_identity", return_value=mgr.get_device_identity()):
         with patch.object(updater, "_get_auth_headers", return_value={}):
             with patch("urllib.request.urlopen") as mock_url:
                 mock_resp = MagicMock()
