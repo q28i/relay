@@ -5507,7 +5507,14 @@ class WhatsAppDashboardApp {
       if (!res || !box) return;
       box.style.display = 'block';
 
-      if (res.has_update) {
+      if (res.error) {
+        if (title) title.textContent = 'Unable to check for updates';
+        if (desc) desc.textContent = this.normalizeErrorMessage(res.error, 'Could not reach update server.');
+        if (btnDl) btnDl.style.display = 'none';
+        if (btnApply) btnApply.style.display = 'none';
+        if (notesWrap) notesWrap.style.display = 'none';
+        this.showToast(this.normalizeErrorMessage(res.error, 'Unable to check for updates'), 'error');
+      } else if (res.has_update) {
         const chanLabel = res.release_channel && res.release_channel !== 'stable' ? ` [${res.release_channel.toUpperCase()}]` : '';
         if (title) title.textContent = `New Version Available: ${res.tag_name}${chanLabel}`;
         if (desc) desc.textContent = `A newer release (${res.tag_name}) is published on GitHub.`;
@@ -6366,19 +6373,24 @@ class WhatsAppDashboardApp {
 
       if (btn) btn.textContent = 'Installing & Restarting...';
       if (sub) sub.textContent = 'Updating Relay... Please keep this tab open.';
+      const expectedVersion = (this._pendingUpdateInfo?.tag_name || '').replace(/^v/, '');
       await this.api('/api/updates/apply', { method: 'POST', body: { silent: true } });
 
-      // Poll /api/health until the new Relay backend comes back up, then reload
+      // Poll /api/health until the new Relay backend comes back up with the expected version
       for (let j = 0; j < 45; j++) {
         await new Promise(r => setTimeout(r, 1500));
         try {
           const h = await fetch('/api/health');
           if (h.ok) {
-            window.location.reload();
-            return;
+            const data = await h.json();
+            if (!expectedVersion || data.version === expectedVersion) {
+              window.location.reload();
+              return;
+            }
           }
         } catch (e) {}
       }
+      throw new Error('Relay did not come back up with the new version in time. Please check Relay and refresh.');
     } catch (e) {
       this.showToast(this.normalizeErrorMessage(e, 'Update failed'), 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Update Now'; }

@@ -48,3 +48,45 @@ def test_load_update_config():
     assert "branch" in cfg
     assert "auto_check_on_startup" in cfg
 
+
+
+def test_updater_service_status_contract(tmp_path):
+    from backend.updater_service import RelayUpdaterService
+    svc = RelayUpdaterService()
+    st = svc.get_status()
+    assert st["status"] == "idle"
+    assert st["error"] is None
+
+    svc._is_downloading = True
+    assert svc.get_status()["status"] == "downloading"
+    svc._is_downloading = False
+
+    svc._download_error = "network error"
+    st_err = svc.get_status()
+    assert st_err["status"] == "failed"
+    assert st_err["error"] == "network error"
+    svc._download_error = None
+
+    fake_installer = tmp_path / "Relay-Setup.exe"
+    fake_installer.write_bytes(b"dummy")
+    svc._downloaded_installer = str(fake_installer)
+    assert svc.get_status()["status"] == "ready"
+
+
+def test_trigger_update_installer_rejects_checksum_mismatch(tmp_path, monkeypatch):
+    from backend.database import DatabaseManager
+    test_db = DatabaseManager(str(tmp_path / "test.db"))
+    with test_db.get_connection() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS campaign_jobs (id TEXT PRIMARY KEY, name TEXT, status TEXT)")
+    monkeypatch.setattr("backend.database.db", test_db)
+    from backend.updater_service import RelayUpdaterService
+    svc = RelayUpdaterService()
+    fake_installer = tmp_path / "Relay-Setup.exe"
+    fake_installer.write_bytes(b"tampered-bytes")
+    svc._downloaded_installer = str(fake_installer)
+    svc._downloaded_sha256 = "0" * 64
+
+    ok, msg = svc.trigger_update_installer(silent=True)
+    assert ok is False
+    assert "checksum" in msg.lower()
+    assert svc.is_maintenance_locked() is False

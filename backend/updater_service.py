@@ -157,7 +157,21 @@ class RelayUpdaterService:
         from backend.device_identity import device_identity_manager
         identity = device_identity_manager.get_device_identity()
         with self._lock:
+            if self._is_checking:
+                state = "checking"
+            elif self._is_downloading:
+                state = "downloading"
+            elif self._download_error:
+                state = "failed"
+            elif self._downloaded_installer and os.path.isfile(self._downloaded_installer):
+                state = "ready"
+            elif self._latest_release_info and self._latest_release_info.get("has_update"):
+                state = "update_available"
+            else:
+                state = "idle"
             return {
+                "status": state,
+                "error": self._download_error,
                 "current_version": CURRENT_VERSION,
                 "current_semver": str(SemVer.parse(CURRENT_VERSION)),
                 "channel": identity.get("update_channel", "stable"),
@@ -474,15 +488,31 @@ class RelayUpdaterService:
                         f"Cannot install update: found {len(active_db_jobs)} active, paused, or queued campaign(s) in database ({job_desc}). Please complete or cancel before updating."
                     )
         except Exception as e:
-            logger.warning(f"Could not inspect campaign jobs in database: {e}")
+            logger.error(f"Could not inspect campaign jobs in database: {e}")
+            return (
+                False,
+                f"Cannot install update: failed to verify campaign safety in database ({e})."
+            )
 
         with self._lock:
             self.acquire_maintenance_lock("update_install")
             installer_path = self._downloaded_installer
+            expected_sha256 = self._downloaded_sha256
 
         if not installer_path or not os.path.isfile(installer_path):
             self.release_maintenance_lock()
             return False, "No verified installer found. Please download update first."
+
+        # Pre-execution SHA-256 reverification
+        if expected_sha256:
+            import hashlib
+            h = hashlib.sha256()
+            with open(installer_path, "rb") as f:
+                for chunk in iter(lambda: f.read(65536), b""):
+                    h.update(chunk)
+            if h.hexdigest().lower() != expected_sha256.lower():
+                self.release_maintenance_lock()
+                return False, "Installer checksum verification failed before execution. Please re-download."
 
         cmd = [installer_path]
         if silent:
@@ -499,7 +529,13 @@ class RelayUpdaterService:
 
             def delayed_exit():
                 time.sleep(1.0)
-                logger.info("Exiting Relay for installer handover...")
+                logger.info("Initiating graceful shutdown for installer handover...")
+                try:
+                    import signal
+                    signal.raise_signal(signal.SIGTERM)
+                    time.sleep(3.0)
+                except Exception:
+                    pass
                 os._exit(0)
 
             threading.Thread(target=delayed_exit, daemon=True).start()
@@ -555,7 +591,11 @@ class RelayUpdaterService:
             time.sleep(5)
             while True:
                 try:
-                    self.check_for_updates()
+                    res = self.check_for_updates()
+                    if res and res.get("has_update") and not res.get("error"):
+                        auto_dl = os.environ.get("RELAY_AUTO_DOWNLOAD_UPDATES", "1").lower() not in ("0", "false", "no")
+                        if auto_dl and not self._is_downloading and not (self._downloaded_installer and os.path.isfile(self._downloaded_installer)):
+                            self.download_update()
                 except Exception as e:
                     logger.debug(f"Background update check error: {e}")
                 time.sleep(interval_seconds)
