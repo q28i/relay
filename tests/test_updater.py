@@ -79,6 +79,7 @@ def test_trigger_update_installer_rejects_checksum_mismatch(tmp_path, monkeypatc
     with test_db.get_connection() as conn:
         conn.execute("CREATE TABLE IF NOT EXISTS campaign_jobs (id TEXT PRIMARY KEY, name TEXT, status TEXT)")
     monkeypatch.setattr("backend.database.db", test_db)
+    monkeypatch.setattr("backend.job_queue.job_worker.get_active_job", lambda: None)
     from backend.updater_service import RelayUpdaterService
     svc = RelayUpdaterService()
     fake_installer = tmp_path / "Relay-Setup.exe"
