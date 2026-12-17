@@ -591,8 +591,26 @@ class WhatsAppDashboardApp {
   // --- API Helper ---
   async api(endpoint, options = {}) {
     const isSilent = options.silent === true;
+    const fetchOptions = { ...options };
+    const headers = new Headers(options.headers || {});
+
+    if (fetchOptions.body !== undefined && fetchOptions.body !== null) {
+      const b = fetchOptions.body;
+      const isFormData = typeof FormData !== 'undefined' && b instanceof FormData;
+      const isURLSearch = typeof URLSearchParams !== 'undefined' && b instanceof URLSearchParams;
+      const isBlob = typeof Blob !== 'undefined' && b instanceof Blob;
+      const isArrayBuf = typeof ArrayBuffer !== 'undefined' && (b instanceof ArrayBuffer || ArrayBuffer.isView(b));
+      if (!isFormData && !isURLSearch && !isBlob && !isArrayBuf && typeof b !== 'string') {
+        fetchOptions.body = JSON.stringify(b);
+        if (!headers.has('Content-Type')) {
+          headers.set('Content-Type', 'application/json');
+        }
+      }
+    }
+    fetchOptions.headers = headers;
+
     try {
-      const res = await fetch(endpoint, options);
+      const res = await fetch(endpoint, fetchOptions);
       if (!res.ok) {
         if (res.status === 401 && !endpoint.includes('/api/auth/')) {
           window.location.href = '/login';
