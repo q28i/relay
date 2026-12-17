@@ -1007,10 +1007,11 @@ class ConnectionMonitor:
                 ]
             elif state == ConnectionState.WAITING_FOR_QR:
                 actions = [
-                    {"id": "pair_phone", "label": "Link with Phone Number", "primary": True},
-                    {"id": "open_whatsapp", "label": "Open WhatsApp Web", "variant": "secondary"},
-                    {"id": "cancel", "label": "Cancel", "variant": "secondary"},
-                    {"id": "change_profile", "label": "Change profile", "variant": "secondary"}
+                    {"id": "scan_qr", "label": "Scan QR Code", "primary": True},
+                    {"id": "pair_phone", "label": "Link with Phone Number", "variant": "secondary"},
+                    {"id": "open_whatsapp", "label": "Open Browser", "variant": "secondary"},
+                    {"id": "change_profile", "label": "Change profile", "variant": "secondary"},
+                    {"id": "cancel", "label": "Cancel", "variant": "secondary"}
                 ]
             elif state == ConnectionState.CONNECTED:
                 actions = [

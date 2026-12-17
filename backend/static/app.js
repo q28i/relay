@@ -6140,6 +6140,11 @@ class WhatsAppDashboardApp {
   async executeConnectionAction(actionId, label) {
     if (this.isExecutingConnAction) return;
 
+    if (actionId === 'scan_qr') {
+      this.openQrPairingModal();
+      return;
+    }
+
     if (actionId === 'pair_phone') {
       this.openPhonePairingModal();
       return;
@@ -6289,6 +6294,50 @@ class WhatsAppDashboardApp {
     } catch (e) {
       this.showToast('Could not load diagnostic details.', 'error');
     }
+  }
+
+  // --- WhatsApp QR Code Pairing Methods ---
+  openQrPairingModal() {
+    this.openModal('modal-qr-pairing');
+    this._pollQrCode();
+    if (this._qrPollTimer) clearInterval(this._qrPollTimer);
+    this._qrPollTimer = setInterval(() => this._pollQrCode(), 2000);
+  }
+
+  closeQrPairingModal() {
+    if (this._qrPollTimer) {
+      clearInterval(this._qrPollTimer);
+      this._qrPollTimer = null;
+    }
+    this.closeModal('modal-qr-pairing');
+  }
+
+  async _pollQrCode() {
+    const img = document.getElementById('qr-pairing-img');
+    const loading = document.getElementById('qr-pairing-loading');
+    const statusEl = document.getElementById('qr-pairing-status');
+    try {
+      const res = await this.api('/api/whatsapp/qr', { silent: true });
+      if (!res) return;
+      if (res.status === 'already_connected') {
+        this.closeQrPairingModal();
+        this.showToast('WhatsApp connected!', 'success');
+        await this.loadBrowserConnection();
+        return;
+      }
+      if (res.available && res.qr_data_url && img) {
+        img.src = res.qr_data_url;
+        img.style.display = 'block';
+        if (loading) loading.style.display = 'none';
+        if (statusEl) statusEl.textContent = 'Scan QR code with your phone (auto-refreshes)...';
+      } else {
+        if (img) img.style.display = 'none';
+        if (loading) {
+          loading.style.display = 'block';
+          loading.textContent = res.status === 'browser_not_running' ? 'Starting browser...' : 'Waiting for QR code...';
+        }
+      }
+    } catch (e) {}
   }
 
   // --- WhatsApp Phone Number Pairing Methods ---
