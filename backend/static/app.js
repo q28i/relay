@@ -555,6 +555,39 @@ class WhatsAppDashboardApp {
     }
   }
 
+  // --- Centralized Error Normalization ---
+  normalizeErrorMessage(err, fallback = 'Request failed') {
+    if (err == null) return fallback;
+    if (typeof err === 'string') {
+      const s = err.trim();
+      return s && s !== '[object Object]' ? s : fallback;
+    }
+    if (err instanceof Error) {
+      if (err.message && err.message !== '[object Object]') return err.message;
+      if (err.detail) return this.normalizeErrorMessage(err.detail, fallback);
+      return fallback;
+    }
+    if (Array.isArray(err)) {
+      const parts = err.map(item => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          const loc = Array.isArray(item.loc) ? item.loc.join('.') : '';
+          const msg = item.msg || item.message || item.detail || '';
+          return loc && msg ? `${loc}: ${msg}` : (msg || JSON.stringify(item));
+        }
+        return String(item);
+      }).filter(Boolean);
+      return parts.length ? parts.join('; ') : fallback;
+    }
+    if (typeof err === 'object') {
+      if (typeof err.message === 'string' && err.message.trim()) return err.message.trim();
+      if (typeof err.error === 'string' && err.error.trim()) return err.error.trim();
+      if (err.detail !== undefined) return this.normalizeErrorMessage(err.detail, fallback);
+      try { return JSON.stringify(err); } catch { return fallback; }
+    }
+    return String(err);
+  }
+
   // --- API Helper ---
   async api(endpoint, options = {}) {
     const isSilent = options.silent === true;
@@ -564,11 +597,11 @@ class WhatsAppDashboardApp {
         if (res.status === 401 && !endpoint.includes('/api/auth/')) {
           window.location.href = '/login';
         }
-        const errData = await res.json().catch(() => ({ detail: res.statusText }));
-        const message = errData.message || errData.detail || 'Request failed';
+        const errData = await res.json().catch(() => ({ detail: res.statusText || `HTTP ${res.status}` }));
+        const message = this.normalizeErrorMessage(errData, `Request failed (HTTP ${res.status})`);
         const error = new Error(message);
         error.code = errData.code;
-        error.action = errData.action;
+        error.action = typeof errData.action === 'string' ? errData.action : '';
         error.status = res.status;
         error.detail = errData.detail;
         throw error;
@@ -576,8 +609,9 @@ class WhatsAppDashboardApp {
       return await res.json();
     } catch (e) {
       if (!isSilent) {
-        let displayMsg = e.action ? `${e.message} ${e.action}` : (e.message || 'Request failed');
-        if (e.name === 'TypeError' && (e.message.includes('fetch') || e.message.includes('NetworkError') || e.message.includes('Failed to fetch'))) {
+        const baseMsg = this.normalizeErrorMessage(e, 'Request failed');
+        let displayMsg = e && e.action ? `${baseMsg} ${e.action}` : baseMsg;
+        if (e && e.name === 'TypeError' && (baseMsg.includes('fetch') || baseMsg.includes('NetworkError') || baseMsg.includes('Failed to fetch'))) {
           displayMsg = 'Cannot reach Relay server at http://127.0.0.1:8000. Please check if the web server is running.';
         }
         this.showToast(displayMsg, 'error');
