@@ -6316,7 +6316,7 @@ class WhatsAppDashboardApp {
         body: { channel: 'stable' },
         silent: true
       });
-      if (!res || !res.has_update) return;
+      if (!res || res.error || !res.has_update) return;
       const tag = res.tag_name || '';
       if (sessionStorage.getItem('relay_dismissed_update') === tag) return;
       this._pendingUpdateInfo = res;
@@ -6341,12 +6341,46 @@ class WhatsAppDashboardApp {
 
   async startAutoUpdateFromModal() {
     const btn = document.getElementById('btn-update-modal-now');
-    if (btn) { btn.disabled = true; btn.textContent = 'Downloading...'; }
+    const sub = document.getElementById('update-modal-subtitle');
+    if (btn) { btn.disabled = true; btn.textContent = 'Starting download...'; }
     try {
       await this.api('/api/updates/download', { method: 'POST', body: {} });
-      if (btn) btn.textContent = 'Installing...';
-      await this.api('/api/updates/install', { method: 'POST', body: { silent: true } });
+
+      // Poll /api/updates/status until download & verification complete
+      let ready = false;
+      for (let i = 0; i < 120; i++) {
+        await new Promise(r => setTimeout(r, 1000));
+        const st = await this.api('/api/updates/status', { silent: true });
+        if (!st) continue;
+        if (st.status === 'downloading') {
+          const pct = st.download_progress != null ? `${Math.round(st.download_progress)}%` : '';
+          if (btn) btn.textContent = `Downloading ${pct}...`;
+        } else if (st.status === 'ready') {
+          ready = true;
+          break;
+        } else if (st.status === 'failed' || st.error) {
+          throw new Error(st.error || 'Update download or verification failed.');
+        }
+      }
+      if (!ready) throw new Error('Update download timed out.');
+
+      if (btn) btn.textContent = 'Installing & Restarting...';
+      if (sub) sub.textContent = 'Updating Relay... Please keep this tab open.';
+      await this.api('/api/updates/apply', { method: 'POST', body: { silent: true } });
+
+      // Poll /api/health until the new Relay backend comes back up, then reload
+      for (let j = 0; j < 45; j++) {
+        await new Promise(r => setTimeout(r, 1500));
+        try {
+          const h = await fetch('/api/health');
+          if (h.ok) {
+            window.location.reload();
+            return;
+          }
+        } catch (e) {}
+      }
     } catch (e) {
+      this.showToast(this.normalizeErrorMessage(e, 'Update failed'), 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Update Now'; }
     }
   }

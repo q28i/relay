@@ -545,6 +545,23 @@ class RelayUpdaterService:
         except Exception:
             return False
 
+    def start_background_scheduler(self, interval_seconds: int = 1800) -> None:
+        """Starts a non-blocking daemon thread that checks for updates on startup and periodically."""
+        if getattr(self, "_scheduler_started", False):
+            return
+        self._scheduler_started = True
+
+        def _loop():
+            time.sleep(5)
+            while True:
+                try:
+                    self.check_for_updates()
+                except Exception as e:
+                    logger.debug(f"Background update check error: {e}")
+                time.sleep(interval_seconds)
+
+        threading.Thread(target=_loop, name="RelayUpdateScheduler", daemon=True).start()
+
 
 # Singleton instance
 relay_updater = RelayUpdaterService()

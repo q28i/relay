@@ -47,7 +47,8 @@ class TestHealthAndStaticRoutes:
         assert res.status_code == 200
         data = res.json()
         assert data["status"] == "healthy"
-        assert data["version"] == "2.0.0"
+        from backend.updater_service import CURRENT_VERSION
+        assert data["version"] == CURRENT_VERSION
 
     def test_serve_dashboard_index(self):
         res = client.get("/")

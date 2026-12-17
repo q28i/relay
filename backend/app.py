@@ -34,6 +34,7 @@ from backend.routers import (
 from backend.auth_middleware import AuthMiddleware
 from logger import get_logger
 from backend.paths import get_static_dir
+from backend.updater_service import CURRENT_VERSION, relay_updater
 
 logger = get_logger("FastAPIApp")
 
@@ -141,6 +142,11 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Could not complete intelligent startup: {e}")
 
+    try:
+        relay_updater.start_background_scheduler()
+    except Exception as e:
+        logger.debug(f"Could not start background update scheduler: {e}")
+
     yield
     logger.info("WhatsApp Automation Web Backend shutting down...")
     db.log_event("INFO", "System", "Web dashboard server stopped")
@@ -149,7 +155,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="WhatsApp Bulk Messenger Pro - Web Dashboard API",
     description="Modern, intelligent REST and WebSocket API for WhatsApp automation, contacts management, and campaign staging.",
-    version="2.0.0",
+    version=CURRENT_VERSION,
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
@@ -229,7 +235,7 @@ def health_check():
     kpis = db.get_overview_kpis()
     return {
         "status": "healthy",
-        "version": "2.0.0",
+        "version": CURRENT_VERSION,
         "database": "connected",
         "total_contacts": kpis["total_contacts"],
         "active_jobs": 0
