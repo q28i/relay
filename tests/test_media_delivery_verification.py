@@ -262,16 +262,17 @@ def test_9_new_campaign_cannot_inherit_old_component_success_states():
     worker = BackgroundJobWorker()
     contacts = [{"phone": "917622029755", "name": "Me"}]
 
-    job = worker.start_campaign_job(
-        campaign_name="Test State Isolation",
-        contacts=contacts,
-        template_content="Test Check",
-        attachment_path="sample.jpg",
-        min_delay=0.1,
-        max_delay=0.2,
-        use_mock=True
-    )
-    job_id = job["id"]
+    with patch("threading.Thread") as mock_thread:
+        job = worker.start_campaign_job(
+            campaign_name="Test State Isolation",
+            contacts=contacts,
+            template_content="Test Check",
+            attachment_path="sample.jpg",
+            min_delay=0.1,
+            max_delay=0.2,
+            use_mock=True
+        )
+        job_id = job["id"]
 
     items = db.get_queue_items(job_id=job_id)
     assert len(items) == 1
