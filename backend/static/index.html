@@ -73,7 +73,7 @@
     </ul>
 
     <div class="sidebar-footer">
-      <span>Relay v2.0 · Local</span>
+      <span id="sidebar-version-label">Relay v2.1.6 · Local</span>
       <span id="ws-indicator" style="font-size: 0.72rem; color: var(--text-muted);">Ready</span>
     </div>
   </aside>
@@ -92,9 +92,6 @@
         </div>
         <button class="btn btn-secondary btn-sm" onclick="app.navigate('settings')">
           Connection
-        </button>
-        <button class="btn btn-primary btn-sm" onclick="app.openNewTemplateModal()">
-          + Create Template
         </button>
       </div>
     </header>
@@ -946,30 +943,8 @@
 
     <!-- SECTION 6: SETTINGS -->
     <section class="page-container" id="tab-settings">
-      <div style="max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem;">
-        <!-- Telegram Bot & WhatsApp Cloud API -->
-        <div class="card">
-          <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <span class="card-title" style="font-size: 0.92rem;">Additional Providers (Telegram &amp; Cloud API)</span>
-            <span class="badge badge-neutral" id="tg-status-badge" style="font-size: 0.72rem;">Telegram: Not connected</span>
-          </div>
-          <div class="card-body" style="padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
-            <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label">Telegram Bot Token</label>
-              <div style="display: flex; gap: 0.5rem;">
-                <input type="password" class="form-input" id="tg-bot-token-input" placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11" style="flex: 1;">
-                <button type="button" class="btn btn-primary btn-sm" onclick="app.verifyTelegramConnection()">Verify Connection</button>
-              </div>
-              <div class="form-hint">Telegram bots can only message contacts with a known <code>telegram_chat_id</code>.</div>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 0.5rem; border-top: 1px solid var(--border-color); font-size: 0.8rem;">
-              <span>WhatsApp Cloud API (Official)</span>
-              <span class="badge badge-neutral" id="wa-cloud-status-badge">Implemented &middot; Not Configured</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 1. Messaging Connection -->
+      <div style="max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem;">
+        <!-- 1. Messaging Connection (Primary: WhatsApp) -->
         <div class="conn-monitor-card" id="settings-conn-monitor-card">
           <div class="conn-monitor-header">
             <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
