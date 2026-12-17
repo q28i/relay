@@ -131,10 +131,11 @@ def test_smart_detection_distinguishes_other_profiles():
         def __init__(self, pid, name, cmdline):
             self.info = {'pid': pid, 'name': name, 'exe': 'chrome.exe', 'cmdline': cmdline}
 
+    chrome_ud = BrowserManager.BROWSERS["chrome"]["user_data_path"]
     mock_proc = MockProcess(
         pid=12345,
         name='chrome.exe',
-        cmdline=['chrome.exe', '--user-data-dir=C:\\Users\\Rift\\AppData\\Local\\Google\\Chrome\\User Data', '--profile-directory=Profile 1']
+        cmdline=['chrome.exe', f'--user-data-dir={chrome_ud}', '--profile-directory=Profile 1']
     )
 
     with patch('psutil.process_iter', return_value=[mock_proc]), \
@@ -166,10 +167,11 @@ def test_smart_detection_identifies_active_in_relay():
         def __init__(self, pid, name, cmdline):
             self.info = {'pid': pid, 'name': name, 'exe': 'chrome.exe', 'cmdline': cmdline}
 
+    chrome_ud = BrowserManager.BROWSERS["chrome"]["user_data_path"]
     mock_proc = MockProcess(
         pid=54321,
         name='chrome.exe',
-        cmdline=['chrome.exe', '--user-data-dir=C:\\Users\\Rift\\AppData\\Local\\Google\\Chrome\\User Data', '--profile-directory=Profile 10']
+        cmdline=['chrome.exe', f'--user-data-dir={chrome_ud}', '--profile-directory=Profile 10']
     )
 
     with patch('psutil.process_iter', return_value=[mock_proc]), \
