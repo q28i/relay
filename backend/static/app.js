@@ -640,6 +640,9 @@ class WhatsAppDashboardApp {
 
   // --- Initial Data Load ---
   async loadInitialData() {
+    this._syncSidebarVersion();
+    setTimeout(() => this._autoCheckUpdates(), 3000);
+    setInterval(() => this._autoCheckUpdates(), 30 * 60 * 1000);
     await this.loadBrowserConnection();
     await this.loadTemplates();
   }
@@ -6293,6 +6296,58 @@ class WhatsAppDashboardApp {
       this.openModal('modal-connection-details');
     } catch (e) {
       this.showToast('Could not load diagnostic details.', 'error');
+    }
+  }
+
+  async _syncSidebarVersion() {
+    try {
+      const h = await this.api('/api/health', { silent: true });
+      const lbl = document.getElementById('sidebar-version-label');
+      if (lbl && h && h.version) {
+        lbl.textContent = `Relay v${h.version} · Local`;
+      }
+    } catch (e) {}
+  }
+
+  async _autoCheckUpdates() {
+    try {
+      const res = await this.api('/api/updates/check', {
+        method: 'POST',
+        body: { channel: 'stable' },
+        silent: true
+      });
+      if (!res || !res.has_update) return;
+      const tag = res.tag_name || '';
+      if (sessionStorage.getItem('relay_dismissed_update') === tag) return;
+      this._pendingUpdateInfo = res;
+      const title = document.getElementById('update-modal-title');
+      const sub = document.getElementById('update-modal-subtitle');
+      const notes = document.getElementById('update-modal-notes');
+      const link = document.getElementById('update-modal-release-link');
+      if (title) title.textContent = `Relay ${tag} is available`;
+      if (sub) sub.textContent = `You're currently running v${res.current_version || '2.1.8'}.`;
+      if (notes) notes.textContent = res.release_notes || 'Bug fixes and improvements.';
+      if (link && res.html_url) link.href = res.html_url;
+      this.openModal('modal-update-available');
+    } catch (e) {}
+  }
+
+  dismissUpdateModal() {
+    if (this._pendingUpdateInfo && this._pendingUpdateInfo.tag_name) {
+      sessionStorage.setItem('relay_dismissed_update', this._pendingUpdateInfo.tag_name);
+    }
+    this.closeModal('modal-update-available');
+  }
+
+  async startAutoUpdateFromModal() {
+    const btn = document.getElementById('btn-update-modal-now');
+    if (btn) { btn.disabled = true; btn.textContent = 'Downloading...'; }
+    try {
+      await this.api('/api/updates/download', { method: 'POST', body: {} });
+      if (btn) btn.textContent = 'Installing...';
+      await this.api('/api/updates/install', { method: 'POST', body: { silent: true } });
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Update Now'; }
     }
   }
 

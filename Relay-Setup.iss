@@ -6,7 +6,7 @@
 ; =====================================================================
 
 #define MyAppName        "Relay"
-#define MyAppVersion     "2.1.7"
+#define MyAppVersion     "2.1.8"
 #define MyAppPublisher   "Relay Automation Team"
 #define MyAppURL         "https://github.com/q28i/relay"
 #define MyAppExeName     "Relay.exe"

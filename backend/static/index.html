@@ -2875,6 +2875,29 @@
     </div>
   </div>
 
+  <!-- Modal: Automatic Update Available -->
+  <div class="modal-backdrop" id="modal-update-available" style="z-index: 1055;">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="update-modal-title">Update Available</h3>
+          <div id="update-modal-subtitle" style="font-size: 0.78rem; color: var(--text-muted);">A new version of Relay is ready.</div>
+        </div>
+        <button class="modal-close" onclick="app.dismissUpdateModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 1.25rem;">
+        <div id="update-modal-notes" style="font-size: 0.82rem; color: var(--text-secondary); background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-xs); padding: 0.75rem; max-height: 200px; overflow-y: auto; white-space: pre-wrap;"></div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; gap: 0.5rem;">
+        <a id="update-modal-release-link" href="https://github.com/q28i/relay/releases/latest" target="_blank" class="btn btn-secondary btn-sm">View Release Notes</a>
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" class="btn btn-subtle btn-sm" onclick="app.dismissUpdateModal()">Later</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-update-modal-now" onclick="app.startAutoUpdateFromModal()">Update Now</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: WhatsApp QR Code Pairing -->
   <div class="modal-backdrop" id="modal-qr-pairing" style="z-index: 1045;">
     <div class="modal-card" style="max-width: 420px;">
