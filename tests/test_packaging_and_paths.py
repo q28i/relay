@@ -118,8 +118,8 @@ class TestUpdaterService:
         mock_response = MagicMock()
         mock_response.status = 200
         mock_payload = {
-            "tag_name": "v2.1.0",
-            "name": "Relay v2.1.0 Release",
+            "tag_name": "v2.2.0",
+            "name": "Relay v2.2.0 Release",
             "body": "Fixed all edge cases.",
             "published_at": "2026-11-08T00:00:00Z",
             "assets": [
@@ -141,7 +141,7 @@ class TestUpdaterService:
         with patch.dict(os.environ, {"RELAY_USER_DATA_DIR": str(tmp_path)}):
             res = service.check_for_updates()
             assert res["has_update"] is True
-            assert res["tag_name"] == "v2.1.0"
+            assert res["tag_name"] == "v2.2.0"
             assert res["installer_name"] == "Relay-Setup-v2.1.0-Windows-x64.exe"
             assert res["installer_size"] == 52428800
 

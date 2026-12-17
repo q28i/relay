@@ -249,5 +249,44 @@ def main():
         cleanup()
 
 
+def _init_early_startup_log() -> str:
+    """Initializes %LOCALAPPDATA%\\Relay\\logs\\startup.log and redirects None stdio in windowed EXE."""
+    log_dir = os.path.join(get_user_data_dir(), "logs")
+    os.makedirs(log_dir, exist_ok=True)
+    log_path = os.path.join(log_dir, "startup.log")
+    if sys.stdout is None:
+        sys.stdout = open(log_path, "a", encoding="utf-8", buffering=1)
+    if sys.stderr is None:
+        sys.stderr = open(log_path, "a", encoding="utf-8", buffering=1)
+    return log_path
+
+
+def _show_startup_error(msg: str, log_path: str):
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.user32.MessageBoxW(
+                None,
+                f"Relay failed to start:\n\n{msg}\n\nSee startup log:\n{log_path}",
+                "Relay Startup Error",
+                0x10,
+            )
+        except Exception:
+            pass
+
+
 if __name__ == "__main__":
-    main()
+    _startup_log = _init_early_startup_log()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:
+        import traceback
+        tb = traceback.format_exc()
+        try:
+            with open(_startup_log, "a", encoding="utf-8") as f:
+                f.write(f"\n[FATAL] {time.strftime('%Y-%m-%d %H:%M:%S')} Startup crash:\n{tb}\n")
+        except Exception:
+            pass
+        _show_startup_error(str(exc), _startup_log)
+        sys.exit(1)

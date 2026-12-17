@@ -69,6 +69,13 @@ hiddenimports = [
     'backend.routers.media',
     'backend.routers.collections',
     'backend.routers.sets',
+    'backend.routers.device',
+    'backend.routers.auth',
+    'backend.routers.pairing',
+    'backend.routers.recipes',
+    'backend.routers.connections',
+    'cryptography',
+    'httpx',
 ]
 
 a = Analysis(

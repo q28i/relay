@@ -39,7 +39,7 @@ from logger import get_logger
 
 logger = get_logger("DeviceIdentity")
 
-CURRENT_VERSION = "2.1.1"
+CURRENT_VERSION = "2.1.2"
 IDENTITY_SCHEMA_VERSION = 1
 UUIDV4_RELAY_PATTERN = r"^relay-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
 VALID_CHANNELS = ("stable", "beta", "dev")
