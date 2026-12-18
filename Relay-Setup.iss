@@ -6,7 +6,7 @@
 ; =====================================================================
 
 #define MyAppName        "Relay Studio Preview"
-#define MyAppVersion     "3.0.0-beta.1"
+#define MyAppVersion     "3.0.0-beta.2"
 #define MyAppPublisher   "Relay Automation Team"
 #define MyAppURL         "https://github.com/q28i/relay"
 #define MyAppExeName     "RelayStudio.exe"

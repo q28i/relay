@@ -1,4 +1,7 @@
 // Relay Studio — Modular Workspace Shell & Command Center Hydration
+import { apiRequest } from './core/api.js';
+import { normalizeErrorMessage } from './core/errors.js';
+
 export class RelayStudioShell {
   constructor() {
     this.initialized = false;
@@ -44,9 +47,7 @@ export class RelayStudioShell {
 
   async _fetchJson(url) {
     try {
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      return await res.json();
+      return await apiRequest(url);
     } catch (_) {
       return null;
     }

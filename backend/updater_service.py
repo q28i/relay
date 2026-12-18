@@ -29,7 +29,7 @@ from logger import get_logger
 
 logger = get_logger("RelayUpdater")
 
-CURRENT_VERSION = "3.0.0-beta.1"
+CURRENT_VERSION = "3.0.0-beta.2"
 DEFAULT_GITHUB_REPO = "q28i/relay"
 
 PRERELEASE_RANKS = {"dev": 1, "alpha": 2, "beta": 3, "rc": 4, "": 10}
@@ -232,7 +232,8 @@ class RelayUpdaterService:
         releases: List[Dict[str, Any]] = []
 
         # 1. First attempt to fetch the list of releases to support channel filtering
-        list_url = f"https://api.github.com/repos/{self.repo}/releases?per_page=15"
+        custom_feed = os.environ.get("RELAY_UPDATE_FEED_URL", "").strip().rstrip("/")
+        list_url = f"{custom_feed}/releases.json" if custom_feed else f"https://api.github.com/repos/{self.repo}/releases?per_page=15"
         try:
             req = urllib.request.Request(list_url, headers=headers)
             with urllib.request.urlopen(req, timeout=timeout) as response:
