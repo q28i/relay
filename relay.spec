@@ -6,6 +6,7 @@ Builds a fast-starting, standalone Windows folder bundle (onedir).
 
 import os
 import sys
+from PyInstaller.utils.hooks import collect_submodules
 
 block_cipher = None
 
@@ -51,10 +52,7 @@ hiddenimports = [
     'sqlite3',
     'openpyxl',
     'selenium',
-    'selenium.webdriver',
-    'selenium.webdriver.chrome.options',
-    'selenium.webdriver.edge.options',
-    'selenium.webdriver.common.by',
+    *collect_submodules('selenium'),
     'backend.paths',
     'backend.updater_service',
     'backend.routers.updater',

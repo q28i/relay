@@ -402,3 +402,30 @@ RelayStudioShell.prototype.openWhatsAppWebBrowser = async function () {
     if (btn) { btn.disabled = false; btn.textContent = 'Open WhatsApp Web'; }
   }
 };
+
+RelayStudioShell.prototype.refreshAuthDiagnostics = async function () {
+  const el = document.getElementById('auth-tech-diag');
+  if (!el) return;
+  const live = await this._fetchJson('/api/browser-connection/live');
+  if (!live) {
+    el.textContent = 'Unable to load diagnostics from Relay backend.';
+    return;
+  }
+  const dd = live.diagnostic_details || {};
+  const lines = [
+    `Browser: ${live.browser_name || live.browser || 'Unknown'}`,
+    `State: ${live.state_label || live.state || 'unknown'} (${live.failure_category || 'none'})`,
+    `Profile: ${dd.profile_path || '__dedicated__'} (${dd.condition || 'UNKNOWN'})`,
+    `Driver / Error: ${dd.safe_error_reason || live.error_detail || 'None'}`,
+    `Recovery: ${dd.conflict_type && dd.conflict_type !== 'none' ? 'Close conflicting browser or use Dedicated session' : 'Click Retry or Open Browser'}`,
+  ];
+  el.textContent = lines.join('\n');
+};
+
+RelayStudioShell.prototype.copyAuthDiagnostics = function () {
+  const text = document.getElementById('auth-tech-diag')?.textContent?.trim();
+  if (text && navigator.clipboard) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    if (window.app?.showToast) window.app.showToast('Sanitized diagnostics copied.', 'success');
+  }
+};

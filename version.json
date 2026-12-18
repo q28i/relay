@@ -1,5 +1,5 @@
 {
-    "version": "3.0.0-beta.2",
+    "version": "3.0.0-beta.3",
     "release_date": "2026-12-18",
     "min_python_version": "3.11",
     "developer_device": "DEV-A723A0AA431176BD",
@@ -10,6 +10,6 @@
         "Default-deny SemVer prerelease channel isolation and verified auto-updater"
     ],
     "download_url": "https://github.com/q28i/relay/releases",
-    "asset_name": "RelayStudio-Setup-v3.0.0-beta.2-Windows-x64.exe",
+    "asset_name": "RelayStudio-Setup-v3.0.0-beta.3-Windows-x64.exe",
     "sha256": "45709308e746a14786b9375c5171ab4b07353db6ab49c68c2e23db369daf10a8"
 }

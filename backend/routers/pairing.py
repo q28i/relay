@@ -126,20 +126,22 @@ def _ensure_dedicated_session_started() -> Dict[str, Any]:
     from backend.database import db
 
     driver = connection_monitor.get_driver()
-    if driver is not None:
+    live_now = connection_monitor.get_live_status() or {}
+    cur_state = live_now.get("state", "")
+    if driver is not None and cur_state not in ("timed_out", "browser_closed", "launch_failed", "connection_lost"):
         try:
             if whatsapp_pairing.is_driver_logged_in(driver):
                 return {
                     "success": True,
                     "stage": "connected",
                     "status": "already_connected",
-                    "connection": connection_monitor.get_live_status(),
+                    "connection": live_now,
                 }
             return {
                 "success": True,
                 "stage": "opening_whatsapp" if not _is_valid_whatsapp_origin(driver.current_url or "") else "loading_qr",
                 "status": "running",
-                "connection": connection_monitor.get_live_status(),
+                "connection": live_now,
             }
         except Exception:
             pass
@@ -177,17 +179,35 @@ def _ensure_dedicated_session_started() -> Dict[str, Any]:
         is_dedicated=True,
     )
 
+    force_restart = cur_state in ("timed_out", "browser_closed", "launch_failed", "connection_lost")
     live_status = connection_monitor.start_monitoring(
         browser_key=b_key,
         profile_dir="__dedicated__",
         profile_name="Dedicated WhatsApp Session",
         headless=False,
-        force_restart=False,
+        force_restart=force_restart,
     )
 
     state = live_status.get("state", "")
     if state in (ConnectionState.LAUNCH_FAILED, ConnectionState.PROFILE_LOCKED):
+        # Safe Edge fallback if Chrome binary cannot be launched and Edge is installed
+        if b_key == "chrome" and installed.get("edge", {}).get("installed") and live_status.get("failure_category") == "missing_executable":
+            live_status = connection_monitor.start_monitoring(
+                browser_key="edge",
+                profile_dir="__dedicated__",
+                profile_name="Dedicated WhatsApp Session",
+                headless=False,
+                force_restart=True,
+            )
+            state = live_status.get("state", "")
+
+    if state in (ConnectionState.LAUNCH_FAILED, ConnectionState.PROFILE_LOCKED):
         err = live_status.get("safe_error_reason") or live_status.get("current_activity") or "Could not start Relay browser."
+        try:
+            from backend.crash_reporter import crash_reporter
+            crash_reporter.report_exception("browser_launch_failed", RuntimeError(err))
+        except Exception:
+            pass
         raise HTTPException(status_code=400, detail=err)
 
     return {

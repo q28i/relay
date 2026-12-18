@@ -3048,9 +3048,10 @@
           <div id="auth-browser-status" style="margin-top: 0.75rem; font-size: 0.78rem; color: var(--text-muted);">Waiting to launch browser...</div>
         </div>
 
-        <details style="margin-top: 0.9rem; text-align: left; font-size: 0.75rem; color: var(--text-muted);">
+        <details style="margin-top: 0.9rem; text-align: left; font-size: 0.75rem; color: var(--text-muted);" ontoggle="this.open && window.studioShell && window.studioShell.refreshAuthDiagnostics()">
           <summary style="cursor: pointer;">Technical Diagnostics</summary>
-          <div id="auth-tech-diag" style="margin-top: 0.4rem; font-family: var(--font-mono); font-size: 0.72rem; padding: 0.45rem; background: var(--bg-subtle); border-radius: 4px;">Session: Dedicated Isolated Profile (__dedicated__)</div>
+          <pre id="auth-tech-diag" style="margin-top: 0.4rem; font-family: var(--font-mono); font-size: 0.71rem; padding: 0.55rem; background: var(--bg-subtle); border-radius: 4px; white-space: pre-wrap; word-break: break-word;">Loading diagnostics...</pre>
+          <button type="button" class="btn btn-secondary btn-sm" style="margin-top: 0.4rem;" onclick="window.studioShell && window.studioShell.copyAuthDiagnostics()">Copy Diagnostics</button>
         </details>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">

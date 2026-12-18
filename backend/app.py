@@ -260,6 +260,7 @@ def graceful_shutdown():
     db.log_event("INFO", "System", "Coordinated shutdown requested via API")
 
     def _trigger_sigterm():
+        import time
         time.sleep(0.3)
         srv = getattr(app.state, "uvicorn_server", None)
         if srv is not None:
