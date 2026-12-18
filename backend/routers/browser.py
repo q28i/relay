@@ -176,13 +176,12 @@ def get_browser_selection():
     p_dir = getattr(cfg, "profile_dir", "__dedicated__") or "__dedicated__"
     p_name = getattr(cfg, "profile_name", "Dedicated WhatsApp Session") or "Dedicated WhatsApp Session"
 
-    # Restore from persistent preference ONLY if not explicitly set to __dedicated__,
-    # or if the saved preference itself is __dedicated__ (never override Dedicated with an unsupported Chrome profile)
+    # Restore from persistent preference if configured to remember and currently unassigned or default
     if pref and pref.get("remember_profile", 1):
         pref_b = pref.get("browser_id")
         pref_p = pref.get("canonical_profile_dir")
         pref_name = pref.get("profile_display_name")
-        if pref_b and pref_p and (not getattr(cfg, "profile_dir", None) or pref_p == "__dedicated__"):
+        if pref_b and pref_p and (p_dir == "__dedicated__" or not getattr(cfg, "profile_dir", None)):
             b_key = pref_b
             p_dir = pref_p
             p_name = pref_name or p_dir
