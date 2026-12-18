@@ -8,7 +8,9 @@ Provides API endpoints for single-phone and headless linking workflows:
 """
 
 from typing import Dict, Any, Optional
+from urllib.parse import urlparse
 from fastapi import APIRouter, HTTPException, Body
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from backend.whatsapp_pairing import whatsapp_pairing
@@ -25,9 +27,10 @@ class PairPhoneRequest(BaseModel):
 @router.post("/pair-phone")
 def request_phone_pairing(payload: PairPhoneRequest) -> Dict[str, Any]:
     """
-    Submits phone number to WhatsApp Web and retrieves an 8-character pairing code.
-    Designed for single-phone users who cannot scan a QR code from the same device.
+    Submits phone number to WhatsApp Web and retrieves an 8-character pairing code
+    using the unified isolated Relay browser session.
     """
+    _ensure_dedicated_session_started()
     res = whatsapp_pairing.request_phone_pairing(payload.phone_number)
     if not res.get("success") and res.get("status") in ("invalid_phone", "browser_error", "code_timeout", "input_not_found"):
         raise HTTPException(status_code=400, detail=res)
@@ -50,12 +53,59 @@ def cancel_pairing() -> Dict[str, Any]:
     return whatsapp_pairing.cancel_pairing()
 
 
-@router.post("/connect")
-def connect_whatsapp() -> Dict[str, Any]:
+def _is_valid_whatsapp_origin(url: str) -> bool:
+    """Strictly validates that the URL is an HTTPS web.whatsapp.com origin."""
+    if not url or not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(url.strip())
+        return parsed.scheme.lower() == "https" and (parsed.hostname or "").lower() == "web.whatsapp.com"
+    except Exception:
+        return False
+
+
+def _bring_browser_window_to_foreground(driver) -> bool:
+    """Restores and activates the Relay-owned browser window on Windows."""
+    brought = False
+    try:
+        driver.maximize_window()
+        brought = True
+    except Exception:
+        pass
+    try:
+        import sys
+        if sys.platform == "win32":
+            import ctypes
+            user32 = ctypes.windll.user32
+            hwnd = user32.GetForegroundWindow()
+            # Try finding any visible Chrome/Edge window belonging to Relay if possible
+            EnumWindows = user32.EnumWindows
+            EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+            target_hwnds = []
+
+            def _cb(h, _):
+                if user32.IsWindowVisible(h):
+                    buf = ctypes.create_unicode_buffer(256)
+                    user32.GetWindowTextW(h, buf, 256)
+                    title = buf.value or ""
+                    if "WhatsApp" in title or "Chrome" in title or "Edge" in title:
+                        target_hwnds.append(h)
+                return True
+
+            EnumWindows(EnumWindowsProc(_cb), 0)
+            for h in target_hwnds[:1]:
+                user32.ShowWindow(h, 9)  # SW_RESTORE
+                user32.SetForegroundWindow(h)
+                brought = True
+    except Exception:
+        pass
+    return brought
+
+
+def _ensure_dedicated_session_started() -> Dict[str, Any]:
     """
-    Coordinated one-click WhatsApp connection:
-    Preserves an already healthy authorized session; otherwise ensures the isolated
-    Dedicated Relay Session is selected and starts the browser + WhatsApp Web monitor.
+    Ensures the single authoritative isolated Dedicated Relay Session is active.
+    Never resets an already-healthy session or touches personal browser profiles.
     """
     from backend.connection_monitor import connection_monitor, ConnectionState
     from config_manager import ConfigManager
@@ -72,6 +122,12 @@ def connect_whatsapp() -> Dict[str, Any]:
                     "status": "already_connected",
                     "connection": connection_monitor.get_live_status(),
                 }
+            return {
+                "success": True,
+                "stage": "opening_whatsapp" if not _is_valid_whatsapp_origin(driver.current_url or "") else "loading_qr",
+                "status": "running",
+                "connection": connection_monitor.get_live_status(),
+            }
         except Exception:
             pass
 
@@ -129,52 +185,119 @@ def connect_whatsapp() -> Dict[str, Any]:
     }
 
 
+@router.post("/connect")
+def connect_whatsapp() -> Dict[str, Any]:
+    """Coordinated one-click WhatsApp connection using the isolated Dedicated Relay Session."""
+    return _ensure_dedicated_session_started()
+
+
+@router.post("/open-browser")
+def open_whatsapp_web_browser() -> Dict[str, Any]:
+    """
+    Method C — Opens/reuses Relay's isolated browser, navigates to genuine WhatsApp Web,
+    restores/focuses the window on Windows, and keeps connection monitoring active.
+    """
+    from backend.connection_monitor import connection_monitor
+
+    res = _ensure_dedicated_session_started()
+    if res.get("status") == "already_connected":
+        driver = connection_monitor.get_driver()
+        if driver is not None:
+            _bring_browser_window_to_foreground(driver)
+        return res
+
+    driver = connection_monitor.get_driver()
+    if driver is None:
+        raise HTTPException(status_code=400, detail="Isolated browser did not initialize. Please retry.")
+
+    try:
+        cur_url = driver.current_url or ""
+        if not _is_valid_whatsapp_origin(cur_url):
+            driver.get("https://web.whatsapp.com")
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Could not navigate to WhatsApp Web: {e}")
+
+    visible = _bring_browser_window_to_foreground(driver)
+    return {
+        "success": True,
+        "stage": "awaiting_manual_login",
+        "status": "awaiting_manual_login",
+        "window_visible": visible,
+        "connection": connection_monitor.get_live_status(),
+    }
+
+
 @router.get("/qr")
-def get_whatsapp_qr() -> Dict[str, Any]:
+def get_whatsapp_qr():
     """
     Extracts the live WhatsApp Web pairing QR canvas as a PNG data URL
-    from the Relay-owned browser session after verifying the genuine WhatsApp origin.
+    from the Relay-owned browser session after verifying the strict HTTPS web.whatsapp.com origin.
     Never logs or caches QR data.
     """
     from backend.connection_monitor import connection_monitor, ConnectionState
     from selenium.webdriver.common.by import By
 
+    no_cache_headers = {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+    }
+
     live = connection_monitor.get_live_status() or {}
     state = live.get("state", "")
     if state in (ConnectionState.LAUNCH_FAILED, ConnectionState.PROFILE_LOCKED):
         err = live.get("safe_error_reason") or live.get("current_activity") or "Browser startup failed."
-        return {
-            "available": False,
-            "stage": "failed",
-            "status": "failed",
-            "error": err,
-            "qr_data_url": None,
-        }
+        return JSONResponse(
+            content={
+                "available": False,
+                "stage": "failed",
+                "status": "failed",
+                "error": err,
+                "qr_data_url": None,
+            },
+            headers=no_cache_headers,
+        )
 
     driver = connection_monitor.get_driver()
     if driver is None:
         stage = "starting_browser" if state in (ConnectionState.STARTING_BROWSER, ConnectionState.CHECKING_BROWSER, ConnectionState.RESOLVING_CONFLICT) else "preparing_session"
-        return {"available": False, "stage": stage, "status": "browser_not_running", "qr_data_url": None}
+        return JSONResponse(
+            content={"available": False, "stage": stage, "status": "browser_not_running", "qr_data_url": None},
+            headers=no_cache_headers,
+        )
 
     if whatsapp_pairing.is_driver_logged_in(driver):
-        return {"available": False, "stage": "connected", "status": "already_connected", "qr_data_url": None}
+        return JSONResponse(
+            content={"available": False, "stage": "connected", "status": "already_connected", "qr_data_url": None},
+            headers=no_cache_headers,
+        )
 
-    # Verify genuine WhatsApp Web origin before inspecting DOM or extracting QR
+    # Strict parsed HTTPS web.whatsapp.com origin check
     try:
-        cur_url = (driver.current_url or "").lower()
+        cur_url = driver.current_url or ""
     except Exception:
         cur_url = ""
-    if not cur_url.startswith("https://web.whatsapp.com"):
-        return {"available": False, "stage": "opening_whatsapp", "status": "opening_whatsapp", "qr_data_url": None}
+    if not _is_valid_whatsapp_origin(cur_url):
+        return JSONResponse(
+            content={"available": False, "stage": "opening_whatsapp", "status": "opening_whatsapp", "qr_data_url": None},
+            headers=no_cache_headers,
+        )
 
     try:
         canvases = driver.find_elements(By.CSS_SELECTOR, "canvas[aria-label*='Scan'], canvas")
         for c in canvases:
             if c.is_displayed():
-                data_url = driver.execute_script("return arguments[0].toDataURL('image/png');", c)
-                if data_url and str(data_url).startswith("data:image/png;base64,"):
-                    return {"available": True, "stage": "ready_to_scan", "status": "waiting_for_qr", "qr_data_url": data_url}
+                rect = c.size or {}
+                if rect.get("width", 0) >= 140 and rect.get("height", 0) >= 140:
+                    data_url = driver.execute_script("return arguments[0].toDataURL('image/png');", c)
+                    if data_url and str(data_url).startswith("data:image/png;base64,"):
+                        return JSONResponse(
+                            content={"available": True, "stage": "ready_to_scan", "status": "waiting_for_qr", "qr_data_url": data_url},
+                            headers=no_cache_headers,
+                        )
     except Exception:
         pass
 
-    return {"available": False, "stage": "loading_qr", "status": "qr_not_ready", "qr_data_url": None}
+    return JSONResponse(
+        content={"available": False, "stage": "loading_qr", "status": "qr_not_ready", "qr_data_url": None},
+        headers=no_cache_headers,
+    )

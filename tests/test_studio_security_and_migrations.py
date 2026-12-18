@@ -136,3 +136,39 @@ def test_connect_whatsapp_endpoint_uses_valid_browser_and_state_attributes(monke
     res_qr = client.get("/api/whatsapp/qr")
     assert res_qr.status_code == 200
     assert res_qr.json()["stage"] == "starting_browser"
+
+
+def test_qr_strict_origin_and_no_store_headers(monkeypatch):
+    from backend.app import app
+    from backend.routers.pairing import _is_valid_whatsapp_origin
+    assert _is_valid_whatsapp_origin("https://web.whatsapp.com/") is True
+    assert _is_valid_whatsapp_origin("http://web.whatsapp.com/") is False
+    assert _is_valid_whatsapp_origin("https://web.whatsapp.com.evil.com/") is False
+    assert _is_valid_whatsapp_origin("https://evil.com/?https://web.whatsapp.com") is False
+
+    client = TestClient(app)
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_live_status", lambda: {"state": "browser_closed"})
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_driver", lambda: None)
+    res = client.get("/api/whatsapp/qr")
+    assert res.status_code == 200
+    assert "no-store" in res.headers.get("cache-control", "").lower()
+    assert res.headers.get("pragma", "").lower() == "no-cache"
+
+
+def test_open_browser_endpoint_reuses_isolated_session(monkeypatch):
+    from backend.app import app
+    from unittest.mock import MagicMock
+    client = TestClient(app)
+    fake_driver = MagicMock()
+    fake_driver.current_url = "https://web.whatsapp.com/"
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_driver", lambda: fake_driver)
+    monkeypatch.setattr("backend.whatsapp_pairing.whatsapp_pairing.is_driver_logged_in", lambda d: False)
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_live_status", lambda: {"state": "waiting_for_qr"})
+    monkeypatch.setattr("backend.routers.pairing._bring_browser_window_to_foreground", lambda d: True)
+
+    res = client.post("/api/whatsapp/open-browser", json={})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    assert data["stage"] == "awaiting_manual_login"
+    assert data["window_visible"] is True

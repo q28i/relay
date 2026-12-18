@@ -2982,31 +2982,80 @@
   </div>
 
   <!-- Modal: WhatsApp QR Code Pairing -->
+  <!-- Modal: Unified 3-Method Connect WhatsApp -->
   <div class="modal-backdrop" id="modal-qr-pairing" style="z-index: 1045;">
-    <div class="modal-card" style="max-width: 420px;">
+    <div class="modal-card" style="max-width: 480px;">
       <div class="modal-header">
         <div>
           <h3 class="modal-title">Connect WhatsApp</h3>
-          <div style="font-size: 0.75rem; color: var(--text-muted);">Scan with WhatsApp on your phone</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">One secure, isolated Relay browser session</div>
         </div>
         <button class="modal-close" onclick="app.closeQrPairingModal()">&times;</button>
       </div>
+      <div style="display: flex; gap: 6px; padding: 0.65rem 1.25rem; border-bottom: 1px solid var(--border-color); background: var(--bg-subtle);">
+        <button type="button" class="btn btn-sm btn-primary auth-method-tab active" data-auth-tab="qr" onclick="window.studioShell && window.studioShell.switchAuthMethod('qr')">Scan QR <span style="opacity:0.85;font-size:0.7rem;">(Recommended)</span></button>
+        <button type="button" class="btn btn-sm btn-secondary auth-method-tab" data-auth-tab="phone" onclick="window.studioShell && window.studioShell.switchAuthMethod('phone')">Phone Number</button>
+        <button type="button" class="btn btn-sm btn-secondary auth-method-tab" data-auth-tab="browser" onclick="window.studioShell && window.studioShell.switchAuthMethod('browser')">Open Browser</button>
+      </div>
       <div class="modal-body" style="padding: 1.25rem; text-align: center;">
-        <div id="qr-pairing-box" style="width: 260px; height: 260px; margin: 0 auto 1rem; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem;">
-          <img id="qr-pairing-img" src="" alt="WhatsApp QR Code" style="display: none; width: 100%; height: 100%; object-fit: contain;">
-          <span id="qr-pairing-loading" style="font-size: 0.85rem; color: #475569;">Loading QR code...</span>
+        <!-- Method A: Scan QR -->
+        <div id="auth-pane-qr">
+          <div id="qr-pairing-box" style="width: 256px; height: 256px; margin: 0 auto 0.9rem; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem;">
+            <img id="qr-pairing-img" src="" alt="WhatsApp QR Code" style="display: none; width: 100%; height: 100%; object-fit: contain;">
+            <span id="qr-pairing-loading" style="font-size: 0.85rem; color: #475569;">Preparing secure session...</span>
+          </div>
+          <p style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 0.45rem;">
+            Open WhatsApp &rarr; <strong>Linked Devices</strong> &rarr; <strong>Link a Device</strong>
+          </p>
+          <div id="qr-pairing-status" style="font-size: 0.78rem; color: var(--text-muted);">Preparing secure session...</div>
+          <div id="qr-pairing-error" style="display: none; margin-top: 0.65rem; padding: 0.5rem 0.75rem; font-size: 0.78rem; color: var(--err); background: var(--danger-subtle); border: 1px solid var(--err); border-radius: var(--radius-sm);"></div>
         </div>
-        <p style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 0.5rem;">
-          Open WhatsApp &rarr; <strong>Linked Devices</strong> &rarr; <strong>Link a Device</strong>
-        </p>
-        <div id="qr-pairing-status" style="font-size: 0.78rem; color: var(--text-muted);">Preparing secure session...</div>
-        <div id="qr-pairing-error" style="display: none; margin-top: 0.65rem; padding: 0.5rem 0.75rem; font-size: 0.78rem; color: var(--err); background: var(--danger-subtle); border: 1px solid var(--err); border-radius: var(--radius-sm);"></div>
+
+        <!-- Method B: Phone Number -->
+        <div id="auth-pane-phone" style="display: none; text-align: left;">
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+            Enter your WhatsApp phone number to receive an 8-character linking code inside this isolated session.
+          </p>
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+            <select id="auth-phone-cc" class="form-select" style="max-width: 110px;">
+              <option value="+1">+1 (US)</option>
+              <option value="+44">+44 (UK)</option>
+              <option value="+91">+91 (IN)</option>
+              <option value="+61">+61 (AU)</option>
+              <option value="+971">+971 (AE)</option>
+              <option value="">Custom</option>
+            </select>
+            <input type="tel" id="auth-phone-number" class="form-input" placeholder="Phone number (e.g. 5550101001)">
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-auth-gen-code" onclick="window.studioShell && window.studioShell.requestPhoneCode()">Generate Pairing Code</button>
+          <div id="auth-phone-code-wrap" style="display: none; margin-top: 1rem; padding: 0.85rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-subtle); text-align: center;">
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.35rem;">WhatsApp &rarr; Linked Devices &rarr; Link with phone number instead</div>
+            <div id="auth-phone-code-val" style="font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700; letter-spacing: 0.18em; color: var(--text-1);"></div>
+            <div style="margin-top: 0.5rem; display: flex; justify-content: center; gap: 0.5rem; align-items: center;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.studioShell && window.studioShell.copyPhoneCode()">Copy Code</button>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Expires in ~3 min</span>
+            </div>
+          </div>
+          <div id="auth-phone-status" style="margin-top: 0.65rem; font-size: 0.78rem; color: var(--text-muted);"></div>
+        </div>
+
+        <!-- Method C: Open Browser -->
+        <div id="auth-pane-browser" style="display: none; text-align: left;">
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+            Opens Relay&rsquo;s isolated browser window directly to <code>https://web.whatsapp.com</code> so you can scan the QR or link manually.
+          </p>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-auth-open-browser" onclick="window.studioShell && window.studioShell.openWhatsAppWebBrowser()">Open WhatsApp Web</button>
+          <div id="auth-browser-status" style="margin-top: 0.75rem; font-size: 0.78rem; color: var(--text-muted);">Waiting to launch browser...</div>
+        </div>
+
+        <details style="margin-top: 0.9rem; text-align: left; font-size: 0.75rem; color: var(--text-muted);">
+          <summary style="cursor: pointer;">Technical Diagnostics</summary>
+          <div id="auth-tech-diag" style="margin-top: 0.4rem; font-family: var(--font-mono); font-size: 0.72rem; padding: 0.45rem; background: var(--bg-subtle); border-radius: 4px;">Session: Dedicated Isolated Profile (__dedicated__)</div>
+        </details>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
         <button type="button" class="btn btn-primary btn-sm" id="btn-qr-retry" style="display: none;" onclick="window.studioShell ? window.studioShell.connectWhatsApp() : app.openQrPairingModal()">Retry</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="app.closeQrPairingModal(); app.openPhonePairingModal();">Link with Phone</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="app.closeQrPairingModal(); app.executeConnectionAction('open_whatsapp', 'Open Browser');">Open Browser</button>
-        <button type="button" class="btn btn-subtle btn-sm" onclick="app.closeQrPairingModal()">Cancel</button>
+        <button type="button" class="btn btn-subtle btn-sm" style="margin-left: auto;" onclick="app.closeQrPairingModal()">Cancel</button>
       </div>
     </div>
   </div>

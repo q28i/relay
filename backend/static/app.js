@@ -632,7 +632,7 @@ class WhatsAppDashboardApp {
         const baseMsg = this.normalizeErrorMessage(e, 'Request failed');
         let displayMsg = e && e.action ? `${baseMsg} ${e.action}` : baseMsg;
         if (e && e.name === 'TypeError' && (baseMsg.includes('fetch') || baseMsg.includes('NetworkError') || baseMsg.includes('Failed to fetch'))) {
-          displayMsg = 'Cannot reach Relay server at http://127.0.0.1:8000. Please check if the web server is running.';
+          displayMsg = `Relay Studio is temporarily unavailable (${window.location.origin}). Please check if the app is running and retry.`;
         }
         this.showToast(displayMsg, 'error');
       }
@@ -6413,6 +6413,7 @@ class WhatsAppDashboardApp {
     if (statusEl) statusEl.textContent = 'Preparing secure session...';
     if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
     if (retryBtn) retryBtn.style.display = 'none';
+    if (window.studioShell?.switchAuthMethod) window.studioShell.switchAuthMethod('qr');
 
     this.openModal('modal-qr-pairing');
     if (!opts.skipConnect) {
@@ -6449,6 +6450,8 @@ class WhatsAppDashboardApp {
       clearInterval(this._qrPollTimer);
       this._qrPollTimer = null;
     }
+    const img = document.getElementById('qr-pairing-img');
+    if (img) { img.style.display = 'none'; img.src = ''; }
     this.closeModal('modal-qr-pairing');
   }
 

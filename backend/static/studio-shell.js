@@ -317,3 +317,88 @@ RelayStudioShell.prototype.exitApplication = async function () {
     }
   } catch (_) {}
 };
+
+RelayStudioShell.prototype.switchAuthMethod = function (method) {
+  const methods = ['qr', 'phone', 'browser'];
+  methods.forEach((m) => {
+    const pane = document.getElementById(`auth-pane-${m}`);
+    if (pane) pane.style.display = m === method ? 'block' : 'none';
+  });
+  document.querySelectorAll('.auth-method-tab').forEach((btn) => {
+    const isSelected = btn.getAttribute('data-auth-tab') === method;
+    btn.classList.toggle('btn-primary', isSelected);
+    btn.classList.toggle('btn-secondary', !isSelected);
+    btn.classList.toggle('active', isSelected);
+  });
+  if (method !== 'qr') {
+    const img = document.getElementById('qr-pairing-img');
+    if (img) { img.style.display = 'none'; img.src = ''; }
+  } else if (window.app && !window.app._qrPollTimer) {
+    window.app._pollQrCode();
+    window.app._qrPollTimer = setInterval(() => window.app._pollQrCode(), 1500);
+  }
+};
+
+RelayStudioShell.prototype.requestPhoneCode = async function () {
+  const cc = document.getElementById('auth-phone-cc')?.value || '';
+  const raw = (document.getElementById('auth-phone-number')?.value || '').trim();
+  const statusEl = document.getElementById('auth-phone-status');
+  const codeWrap = document.getElementById('auth-phone-code-wrap');
+  const codeVal = document.getElementById('auth-phone-code-val');
+  const btn = document.getElementById('btn-auth-gen-code');
+
+  const fullPhone = raw.startsWith('+') ? raw : `${cc}${raw.replace(/\D/g, '')}`;
+  if (fullPhone.replace(/\D/g, '').length < 8) {
+    if (statusEl) statusEl.textContent = 'Enter a valid phone number with country code.';
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Requesting code...'; }
+  if (statusEl) statusEl.textContent = 'Preparing isolated browser and requesting pairing code...';
+  try {
+    const res = await apiRequest('/api/whatsapp/pair-phone', { method: 'POST', body: { phone_number: fullPhone } });
+    if (res && res.code && codeWrap && codeVal) {
+      codeVal.textContent = res.code;
+      codeWrap.style.display = 'block';
+      if (statusEl) statusEl.textContent = 'Awaiting pairing code confirmation on your phone...';
+    } else {
+      if (statusEl) statusEl.textContent = res?.message || 'Pairing code requested.';
+    }
+  } catch (e) {
+    if (statusEl) statusEl.textContent = normalizeErrorMessage(e, 'Could not generate pairing code.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Generate Pairing Code'; }
+  }
+};
+
+RelayStudioShell.prototype.copyPhoneCode = function () {
+  const code = document.getElementById('auth-phone-code-val')?.textContent?.trim();
+  if (code && navigator.clipboard) {
+    navigator.clipboard.writeText(code).catch(() => {});
+    if (window.app?.showToast) window.app.showToast('Pairing code copied.', 'success');
+  }
+};
+
+RelayStudioShell.prototype.openWhatsAppWebBrowser = async function () {
+  const btn = document.getElementById('btn-auth-open-browser');
+  const statusEl = document.getElementById('auth-browser-status');
+  if (btn) { btn.disabled = true; btn.textContent = 'Opening Browser...'; }
+  if (statusEl) statusEl.textContent = 'Launching and focusing Relay isolated browser...';
+  try {
+    const res = await apiRequest('/api/whatsapp/open-browser', { method: 'POST', body: {} });
+    if (res && res.stage === 'connected') {
+      if (window.app?.closeQrPairingModal) window.app.closeQrPairingModal();
+      if (window.app?.showToast) window.app.showToast('WhatsApp is already connected!', 'success');
+      this.refreshCommandCenter();
+      return;
+    }
+    if (statusEl) {
+      statusEl.textContent = res?.window_visible
+        ? 'WhatsApp Web is open in Relay’s browser window. Complete login there — Relay Studio will detect it automatically.'
+        : 'Browser started. Check your Windows taskbar for the Relay Chrome window.';
+    }
+  } catch (e) {
+    if (statusEl) statusEl.textContent = normalizeErrorMessage(e, 'Could not open WhatsApp Web browser.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Open WhatsApp Web'; }
+  }
+};
