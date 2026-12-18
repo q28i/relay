@@ -85,10 +85,22 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         # 0. DNS Rebinding & Cross-Origin CSRF protection for local mode
-        allowed_local_hosts = {"127.0.0.1", "localhost", "::1", "[::1]", "testserver", "testclient"}
+        allowed_local_hosts = {"127.0.0.1", "localhost", "::1", "[::1]"}
+        if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("RELAY_TESTING") == "1":
+            allowed_local_hosts.update({"testserver", "testclient"})
         host_header = (request.headers.get("Host") or "").strip().lower()
+        host_only = ""
+        host_port = None
         if host_header:
-            host_only = host_header.rsplit(":", 1)[0] if not host_header.startswith("[") else host_header.split("]", 1)[0] + "]"
+            if host_header.startswith("["):
+                host_only = host_header.split("]", 1)[0] + "]"
+                if "]:" in host_header:
+                    host_port = host_header.split("]:", 1)[1]
+            else:
+                parts = host_header.rsplit(":", 1)
+                host_only = parts[0]
+                if len(parts) == 2 and parts[1].isdigit():
+                    host_port = parts[1]
             if not is_auth_enabled() and host_only not in allowed_local_hosts:
                 logger.warning(f"Rejected request with untrusted Host header: {host_header}")
                 return JSONResponse(status_code=403, content={"detail": "Untrusted Host header."})
@@ -98,11 +110,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
             if origin and origin != "null":
                 from urllib.parse import urlparse
                 parsed_origin = urlparse(origin)
+                origin_scheme = (parsed_origin.scheme or "").lower()
                 origin_host = (parsed_origin.hostname or "").lower()
-                if origin_host and origin_host not in allowed_local_hosts:
-                    if not host_header or origin_host != host_header.rsplit(":", 1)[0]:
-                        logger.warning(f"Rejected cross-origin mutating request from Origin: {origin}")
-                        return JSONResponse(status_code=403, content={"detail": "Cross-origin request rejected."})
+                origin_port = str(parsed_origin.port) if parsed_origin.port else None
+                if origin_scheme not in ("http", "https") or not origin_host or origin_host not in allowed_local_hosts:
+                    logger.warning(f"Rejected cross-origin mutating request from Origin: {origin}")
+                    return JSONResponse(status_code=403, content={"detail": "Cross-origin request rejected."})
+                if host_port and origin_port and origin_port != host_port:
+                    logger.warning(f"Rejected port-mismatched Origin {origin} for Host {host_header}")
+                    return JSONResponse(status_code=403, content={"detail": "Origin port mismatch rejected."})
 
         # 1. If auth is not enabled, bypass immediately
         if not is_auth_enabled():

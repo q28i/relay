@@ -242,6 +242,34 @@ def health_check():
     }
 
 
+@app.post("/api/system/shutdown", tags=["System"])
+def graceful_shutdown():
+    """Initiates coordinated shutdown of workers, connection monitor, and server."""
+    import signal
+    import threading
+    from backend.job_queue import job_worker
+    if job_worker.get_active_job():
+        return JSONResponse(
+            status_code=409,
+            content={"detail": "Cannot exit while a WhatsApp campaign is actively dispatching. Pause or stop it first."}
+        )
+    try:
+        connection_monitor.stop_monitoring()
+    except Exception:
+        pass
+    db.log_event("INFO", "System", "Coordinated shutdown requested via API")
+
+    def _trigger_sigterm():
+        time.sleep(0.3)
+        try:
+            signal.raise_signal(signal.SIGTERM)
+        except Exception:
+            pass
+
+    threading.Thread(target=_trigger_sigterm, daemon=True).start()
+    return {"status": "shutting_down"}
+
+
 # Mount static assets directory
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

@@ -166,13 +166,19 @@ class RelayUpdaterService:
                 state = "failed"
             elif self._downloaded_installer and os.path.isfile(self._downloaded_installer):
                 state = "ready"
-            elif self._latest_release_info and self._latest_release_info.get("has_update"):
-                state = "update_available"
+            elif self._latest_release_info:
+                if self._latest_release_info.get("error"):
+                    err_str = str(self._latest_release_info.get("error", "")).lower()
+                    state = "offline" if ("urlopen" in err_str or "network" in err_str or "getaddrinfo" in err_str or "timed out" in err_str) else "failed"
+                elif self._latest_release_info.get("has_update"):
+                    state = "update_available"
+                else:
+                    state = "up_to_date"
             else:
                 state = "idle"
             return {
                 "status": state,
-                "error": self._download_error,
+                "error": self._download_error or (self._latest_release_info.get("error") if self._latest_release_info else None),
                 "current_version": CURRENT_VERSION,
                 "current_semver": str(SemVer.parse(CURRENT_VERSION)),
                 "channel": identity.get("update_channel", "stable"),
@@ -379,6 +385,12 @@ class RelayUpdaterService:
                 self._download_error = "No installer download URL found."
             return False, "No installer download URL found."
 
+        if not self._is_trusted_installer_url(target_url):
+            with self._lock:
+                self._is_downloading = False
+                self._download_error = "Untrusted installer download URL rejected."
+            return False, "Untrusted installer download URL rejected."
+
         updates_dir = self.get_updates_dir()
         filename = "Relay-Setup-Update.exe"
         temp_path = os.path.join(updates_dir, filename + ".tmp")
@@ -582,6 +594,19 @@ class RelayUpdaterService:
         except Exception:
             return False
 
+    def _is_trusted_installer_url(self, url: str) -> bool:
+        """Rejects arbitrary third-party installer URLs."""
+        if not url or not isinstance(url, str):
+            return False
+        u = url.strip()
+        allowed_prefix = f"https://github.com/{self.repo}/releases/download/"
+        custom_feed = os.environ.get("RELAY_UPDATE_FEED_URL", "").strip().rstrip("/")
+        if u.startswith(allowed_prefix):
+            return True
+        if custom_feed and u.startswith(custom_feed):
+            return True
+        return False
+
     def start_background_scheduler(self, interval_seconds: int = 1800) -> None:
         """Starts a non-blocking daemon thread that checks for updates on startup and periodically."""
         if getattr(self, "_scheduler_started", False):
@@ -596,7 +621,7 @@ class RelayUpdaterService:
                     if res and res.get("has_update") and not res.get("error"):
                         auto_dl = os.environ.get("RELAY_AUTO_DOWNLOAD_UPDATES", "1").lower() not in ("0", "false", "no")
                         if auto_dl and not self._is_downloading and not (self._downloaded_installer and os.path.isfile(self._downloaded_installer)):
-                            self.download_update()
+                            self.download_installer()
                 except Exception as e:
                     logger.debug(f"Background update check error: {e}")
                 time.sleep(interval_seconds)

@@ -5,15 +5,15 @@
 ; Preserves all persistent user data in %LOCALAPPDATA%\Relay
 ; =====================================================================
 
-#define MyAppName        "Relay"
+#define MyAppName        "Relay Studio Preview"
 #define MyAppVersion     "3.0.0-beta.1"
 #define MyAppPublisher   "Relay Automation Team"
 #define MyAppURL         "https://github.com/q28i/relay"
-#define MyAppExeName     "Relay.exe"
+#define MyAppExeName     "RelayStudio.exe"
 
 [Setup]
 ; --- Identity ---
-AppId={{C6D273A8-1E74-453D-9477-E0A9D2423F7E}}
+AppId={{7B4E2A91-3C8F-4D12-9E5A-8F6B3D1C9E20}}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
@@ -30,7 +30,7 @@ PrivilegesRequired=lowest
 
 ; --- Output Configuration ---
 OutputDir=dist
-OutputBaseFilename=Relay-Setup-v{#MyAppVersion}-Windows-x64
+OutputBaseFilename=RelayStudio-Setup-v{#MyAppVersion}-Windows-x64
 
 ; --- Visual Styling & Icons ---
 WizardStyle=modern
@@ -57,7 +57,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "dist\Relay\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\RelayStudio\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

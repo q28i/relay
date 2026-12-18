@@ -101,7 +101,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='Relay',
+    name='RelayStudio',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -123,5 +123,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name='Relay',
+    name='RelayStudio',
 )

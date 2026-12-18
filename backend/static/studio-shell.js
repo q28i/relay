@@ -53,8 +53,9 @@ export class RelayStudioShell {
   }
 
   async refreshCommandCenter() {
-    const [health, contacts, templates, media, campaigns, updates] = await Promise.all([
+    const [health, conn, contacts, templates, media, campaigns, updates] = await Promise.all([
       this._fetchJson('/api/health'),
+      this._fetchJson('/api/browser-connection/live'),
       this._fetchJson('/api/contacts?limit=1'),
       this._fetchJson('/api/templates'),
       this._fetchJson('/api/media'),
@@ -67,9 +68,14 @@ export class RelayStudioShell {
       if (el) el.textContent = String(text);
     };
 
+    if (conn) {
+      const waState = (conn.state || conn.status || '').toLowerCase();
+      const waConnected = Boolean(conn.authenticated || waState === 'connected' || waState === 'ready');
+      setText('cc-wa-status', waConnected ? 'Connected' : (conn.state_label || 'Disconnected'));
+    } else if (health) {
+      setText('cc-wa-status', 'Disconnected');
+    }
     if (health) {
-      const waConnected = Boolean(health.whatsapp_connected || health.session_active);
-      setText('cc-wa-status', waConnected ? 'Connected' : 'Disconnected');
       setText('cc-wa-sub', health.version ? `Relay Studio v${health.version}` : 'Local Workspace');
     }
 
@@ -101,13 +107,21 @@ export class RelayStudioShell {
     }
 
     if (updates) {
-      const statusText = updates.status === 'ready'
-        ? 'Update Ready'
-        : updates.status === 'update_available'
-        ? 'Update Available'
-        : 'Up to Date';
+      const statusMap = {
+        idle: 'Not checked',
+        not_checked: 'Not checked',
+        checking: 'Checking...',
+        update_available: 'Update available',
+        downloading: 'Downloading...',
+        verifying: 'Verifying...',
+        ready: 'Ready to install',
+        up_to_date: 'Up to date',
+        failed: 'Check failed',
+        offline: 'Offline',
+      };
+      const statusText = statusMap[updates.status] || 'Not checked';
       setText('cc-update-status', statusText);
-      setText('cc-update-channel', `Channel: ${updates.channel || 'stable'}`);
+      setText('cc-update-channel', `Channel: ${updates.channel || 'beta'}`);
     }
   }
 
@@ -139,3 +153,19 @@ if (document.readyState === 'loading') {
 } else {
   studioShell.init();
 }
+
+RelayStudioShell.prototype.exitApplication = async function () {
+  try {
+    const res = await fetch('/api/system/shutdown', { method: 'POST' });
+    if (res.status === 409) {
+      const data = await res.json().catch(() => ({}));
+      if (window.app && window.app.showToast) {
+        window.app.showToast(data.detail || 'Cannot exit while a campaign is running.', 'error');
+      }
+      return;
+    }
+    if (window.app && window.app.showToast) {
+      window.app.showToast('Relay Studio is shutting down cleanly...', 'info');
+    }
+  } catch (_) {}
+};

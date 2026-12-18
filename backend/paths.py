@@ -59,7 +59,8 @@ def get_user_data_dir() -> str:
         local_app_data = os.environ.get("LOCALAPPDATA")
         if not local_app_data:
             local_app_data = os.path.join(os.path.expanduser("~"), "AppData", "Local")
-        return os.path.join(local_app_data, "Relay")
+        app_dir_name = os.environ.get("RELAY_APP_DATA_DIR", "RelayStudioPreview")
+        return os.path.join(local_app_data, app_dir_name)
 
     # In development mode, use repository root
     return get_bundle_dir()
@@ -124,6 +125,10 @@ def migrate_legacy_data_if_needed(legacy_source_dir: Optional[str] = None) -> No
     """
     target_data_dir = get_user_data_dir()
     ensure_data_dirs()
+
+    # Never silently import Classic data or browser credentials into isolated Preview storage
+    if os.path.basename(os.path.abspath(target_data_dir)) == "RelayStudioPreview":
+        return
 
     if not legacy_source_dir:
         # Check adjacent or bundle directory

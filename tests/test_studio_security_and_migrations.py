@@ -50,3 +50,22 @@ def test_database_versioned_migration_and_backup_snapshot(tmp_path):
     assert backups_dir.is_dir()
     bak_files = list(backups_dir.glob("*.db.bak"))
     assert len(bak_files) >= 1
+
+
+def test_auth_middleware_rejects_port_mismatched_origin():
+    from backend.app import app
+    client = TestClient(app)
+    res = client.post(
+        "/api/updates/check",
+        json={"channel": "stable"},
+        headers={"Host": "127.0.0.1:8010", "Origin": "http://127.0.0.1:9999"},
+    )
+    assert res.status_code == 403
+
+
+def test_updater_rejects_untrusted_download_url():
+    from backend.updater_service import RelayUpdaterService
+    svc = RelayUpdaterService()
+    ok, msg = svc.download_installer(download_url="https://evil.example.com/Relay-Setup.exe")
+    assert ok is False
+    assert "untrusted" in msg.lower()

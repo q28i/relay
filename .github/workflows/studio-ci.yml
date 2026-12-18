@@ -1,0 +1,98 @@
+name: Relay Studio CI & Preview Package
+
+on:
+  push:
+    branches:
+      - next/relay-studio
+      - 'studio/**'
+  pull_request:
+    branches:
+      - next/relay-studio
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip check
+
+      - name: Version consistency check
+        shell: pwsh
+        run: |
+          $vj = (Get-Content version.json | ConvertFrom-Json).version
+          $iss = (Select-String -Path Relay-Setup.iss -Pattern '#define MyAppVersion\s+"([^"]+)"').Matches.Groups[1].Value
+          $up = (Select-String -Path backend/updater_service.py -Pattern 'CURRENT_VERSION = "([^"]+)"').Matches.Groups[1].Value
+          $di = (Select-String -Path backend/device_identity.py -Pattern 'CURRENT_VERSION = "([^"]+)"').Matches.Groups[1].Value
+          Write-Host "Versions: version.json=$vj, iss=$iss, updater=$up, device_identity=$di"
+          if ($vj -ne $iss -or $vj -ne $up -or $vj -ne $di) {
+            throw "Version mismatch across Studio release files!"
+          }
+
+      - name: Frontend JS syntax check
+        shell: pwsh
+        run: |
+          if (Get-Command node -ErrorAction SilentlyContinue) {
+            node --check backend/static/app.js
+            node --check backend/static/studio-shell.js
+          }
+
+      - name: Import smoke test
+        run: python -c "import whatsapp_engine, relay_launcher; from backend.app import app; print('Import OK')"
+
+      - name: Run full test suite
+        run: python -m pytest tests/
+
+  preview-package:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/next/relay-studio'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+          pip check
+
+      - name: Build Studio Preview Bundle & Installer
+        shell: pwsh
+        run: |
+          pyinstaller relay.spec --noconfirm
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc Relay-Setup.iss
+          $exe = Get-ChildItem dist\RelayStudio-Setup-*.exe | Select-Object -First 1
+          if (-not $exe) { throw "Studio preview installer not produced!" }
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($exe.Name)" | Set-Content dist\SHA256SUMS.txt -Encoding ASCII
+
+      - name: Upload preview installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay-studio-preview-windows-x64
+          path: |
+            dist/RelayStudio-Setup-*.exe
+            dist/SHA256SUMS.txt

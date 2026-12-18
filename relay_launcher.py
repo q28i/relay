@@ -33,8 +33,8 @@ from logger import get_logger
 
 logger = get_logger("RelayLauncher")
 
-MUTEX_NAME = "Global\\RelayWhatsAppAutomationMutex"
-LOCAL_MUTEX_NAME = "Local\\RelayWhatsAppAutomationMutex"
+MUTEX_NAME = "Global\\RelayStudioPreviewMutex"
+LOCAL_MUTEX_NAME = "Local\\RelayStudioPreviewMutex"
 ERROR_ALREADY_EXISTS = 183
 
 
@@ -83,7 +83,7 @@ class SingleInstanceLock:
 
 
 def get_runtime_state_file() -> str:
-    return os.path.join(get_user_data_dir(), "relay_runtime.json")
+    return os.path.join(get_user_data_dir(), "relay_studio_runtime.json")
 
 
 def save_runtime_state(host: str, port: int):
@@ -142,7 +142,7 @@ def check_relay_health(url: str, timeout: float = 1.0) -> bool:
     return False
 
 
-def find_available_port(start_port: int = 8000, max_attempts: int = 10, host: str = "127.0.0.1") -> int:
+def find_available_port(start_port: int = 8010, max_attempts: int = 10, host: str = "127.0.0.1") -> int:
     """Finds an unused port or verifies if existing port is healthy."""
     for port in range(start_port, start_port + max_attempts):
         if not is_port_in_use(port, host):
@@ -180,7 +180,7 @@ def main():
     if not lock.acquire():
         # Another instance is running
         state = load_runtime_state()
-        running_url = state.get("url", "http://127.0.0.1:8000") if state else "http://127.0.0.1:8000"
+        running_url = state.get("url", "http://127.0.0.1:8010") if state else "http://127.0.0.1:8010"
         print(f"[INFO] Relay is already running at {running_url}. Activating existing window...")
         try:
             webbrowser.open(running_url)
@@ -194,7 +194,7 @@ def main():
 
     # 3. Dynamic Port Selection
     host = "127.0.0.1"
-    target_port = 8000
+    target_port = 8010
     if is_port_in_use(target_port, host):
         # Check if it's already a responsive Relay server
         if check_relay_health(f"http://{host}:{target_port}", timeout=0.6):
