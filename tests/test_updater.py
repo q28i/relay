@@ -91,3 +91,34 @@ def test_trigger_update_installer_rejects_checksum_mismatch(tmp_path, monkeypatc
     assert ok is False
     assert "checksum" in msg.lower()
     assert svc.is_maintenance_locked() is False
+
+
+def test_verify_release_manifest_ed25519():
+    import json
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+    from backend.updater_service import RelayUpdaterService
+
+    priv = Ed25519PrivateKey.generate()
+    pub_hex = priv.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    ).hex()
+
+    manifest = json.dumps({
+        "version": "3.0.0-beta.2",
+        "asset_name": "RelayStudio-Setup-v3.0.0-beta.2-Windows-x64.exe",
+        "sha256": "abc123",
+    }).encode("utf-8")
+    sig_hex = priv.sign(manifest).hex()
+
+    assert RelayUpdaterService.verify_release_manifest(
+        manifest, sig_hex, "3.0.0-beta.2", "RelayStudio-Setup-v3.0.0-beta.2-Windows-x64.exe", "abc123", pub_hex
+    ) is True
+    # Tampered version or hash must be rejected
+    assert RelayUpdaterService.verify_release_manifest(
+        manifest, sig_hex, "3.0.0-beta.3", "RelayStudio-Setup-v3.0.0-beta.2-Windows-x64.exe", "abc123", pub_hex
+    ) is False
+    assert RelayUpdaterService.verify_release_manifest(
+        manifest, sig_hex, "3.0.0-beta.2", "RelayStudio-Setup-v3.0.0-beta.2-Windows-x64.exe", "deadbeef", pub_hex
+    ) is False

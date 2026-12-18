@@ -76,6 +76,8 @@ hiddenimports = [
     'backend.routers.connections',
     'cryptography',
     'httpx',
+    'pystray',
+    'PIL',
 ]
 
 a = Analysis(

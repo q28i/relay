@@ -671,47 +671,35 @@ class ConnectionMonitor:
                     time.sleep(2.0)
                     continue
 
-                # 4B. Check Account Syncing / Loading
-                sync_selectors = [
-                    (By.CSS_SELECTOR, "div[data-animate-progress]"),
-                    (By.CSS_SELECTOR, "progress"),
-                    (By.XPATH, "//div[contains(text(), 'Downloading messages')]"),
-                    (By.XPATH, "//div[contains(text(), 'Loading your chats')]")
-                ]
-                for by_type, query in sync_selectors:
-                    try:
-                        elems = driver.find_elements(by_type, query)
-                        if any(e.is_displayed() for e in elems):
-                            is_syncing = True
-                            break
-                    except Exception:
-                        pass
+                # 4B. Check Account Syncing ONLY when QR / pairing screen is NOT present
+                # Generic <progress> bars appear during initial unauthenticated WhatsApp Web loading
+                # and MUST NEVER mark login_confirmed.
+                if not is_qr_present:
+                    sync_selectors = [
+                        (By.XPATH, "//div[contains(text(), 'Downloading messages')]"),
+                        (By.XPATH, "//div[contains(text(), 'Loading your chats')]"),
+                        (By.XPATH, "//div[contains(text(), 'Organizing messages')]"),
+                    ]
+                    for by_type, query in sync_selectors:
+                        try:
+                            elems = driver.find_elements(by_type, query)
+                            if any(e.is_displayed() for e in elems):
+                                is_syncing = True
+                                break
+                        except Exception:
+                            pass
 
-                if is_syncing:
-                    self._update_timeline_step("login_confirmed", "completed")
+                if is_syncing and not is_qr_present:
                     self._transition_to(
                         ConnectionState.SYNCING_ACCOUNT,
                         "Syncing messages and account data with WhatsApp..."
                     )
                     continue
 
-                # 4C. Check QR Code Presence
-                qr_selectors = [
-                    (By.CSS_SELECTOR, "canvas[aria-label*='Scan']"),
-                    (By.CSS_SELECTOR, "canvas"),
-                    (By.CSS_SELECTOR, "div[data-ref]")
-                ]
-                for by_type, query in qr_selectors:
-                    try:
-                        elems = driver.find_elements(by_type, query)
-                        if any(e.is_displayed() for e in elems):
-                            is_qr_present = True
-                            break
-                    except Exception:
-                        pass
-
                 if is_qr_present:
                     self._update_timeline_step("qr_detected", "completed")
+                    self._update_timeline_step("login_confirmed", "pending")
+                    self._update_timeline_step("connection_ready", "pending")
                     remaining = max(0, int(deadline - time.time())) if deadline > 0 else 0
                     activity_msg = f"Waiting for QR scan — checking again in 2 seconds (Timeout: {remaining}s)"
                     if cur_st != ConnectionState.WAITING_FOR_QR:

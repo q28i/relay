@@ -164,7 +164,10 @@ def test_open_browser_endpoint_reuses_isolated_session(monkeypatch):
     monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_driver", lambda: fake_driver)
     monkeypatch.setattr("backend.whatsapp_pairing.whatsapp_pairing.is_driver_logged_in", lambda d: False)
     monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_live_status", lambda: {"state": "waiting_for_qr"})
-    monkeypatch.setattr("backend.routers.pairing._bring_browser_window_to_foreground", lambda d: True)
+    monkeypatch.setattr(
+        "backend.routers.pairing._bring_browser_window_to_foreground",
+        lambda d: {"restored": True, "foreground_activated": True},
+    )
 
     res = client.post("/api/whatsapp/open-browser", json={})
     assert res.status_code == 200

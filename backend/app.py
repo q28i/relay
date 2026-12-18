@@ -261,6 +261,10 @@ def graceful_shutdown():
 
     def _trigger_sigterm():
         time.sleep(0.3)
+        srv = getattr(app.state, "uvicorn_server", None)
+        if srv is not None:
+            srv.should_exit = True
+            return
         try:
             signal.raise_signal(signal.SIGTERM)
         except Exception:

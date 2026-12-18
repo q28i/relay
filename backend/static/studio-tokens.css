@@ -68,6 +68,18 @@ textarea:focus-visible {
   width: var(--studio-sidebar-width);
   background: var(--bg-surface);
   border-right: 1px solid var(--border-hairline);
+  overflow-x: hidden;
+}
+
+.sidebar-nav {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.table-responsive,
+.data-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .app-main {

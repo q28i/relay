@@ -64,42 +64,55 @@ def _is_valid_whatsapp_origin(url: str) -> bool:
         return False
 
 
-def _bring_browser_window_to_foreground(driver) -> bool:
-    """Restores and activates the Relay-owned browser window on Windows."""
-    brought = False
+def _bring_browser_window_to_foreground(driver) -> Dict[str, Any]:
+    """
+    Restores and activates ONLY the verified Relay-owned browser window on Windows
+    using the driver's process tree PID (never title-matching personal Chrome/Edge windows).
+    """
+    restored = False
+    foreground_activated = False
     try:
         driver.maximize_window()
-        brought = True
+        restored = True
     except Exception:
         pass
     try:
         import sys
         if sys.platform == "win32":
             import ctypes
-            user32 = ctypes.windll.user32
-            hwnd = user32.GetForegroundWindow()
-            # Try finding any visible Chrome/Edge window belonging to Relay if possible
-            EnumWindows = user32.EnumWindows
-            EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-            target_hwnds = []
+            import psutil
+            owned_pids = set()
+            try:
+                drv_pid = getattr(getattr(getattr(driver, "service", None), "process", None), "pid", None)
+                if drv_pid:
+                    owned_pids.add(int(drv_pid))
+                    for ch in psutil.Process(int(drv_pid)).children(recursive=True):
+                        owned_pids.add(int(ch.pid))
+            except Exception:
+                pass
 
-            def _cb(h, _):
-                if user32.IsWindowVisible(h):
-                    buf = ctypes.create_unicode_buffer(256)
-                    user32.GetWindowTextW(h, buf, 256)
-                    title = buf.value or ""
-                    if "WhatsApp" in title or "Chrome" in title or "Edge" in title:
-                        target_hwnds.append(h)
-                return True
+            if owned_pids:
+                user32 = ctypes.windll.user32
+                EnumWindows = user32.EnumWindows
+                EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+                target_hwnds = []
 
-            EnumWindows(EnumWindowsProc(_cb), 0)
-            for h in target_hwnds[:1]:
-                user32.ShowWindow(h, 9)  # SW_RESTORE
-                user32.SetForegroundWindow(h)
-                brought = True
+                def _cb(h, _):
+                    if user32.IsWindowVisible(h):
+                        pid_val = ctypes.c_ulong(0)
+                        user32.GetWindowThreadProcessId(h, ctypes.byref(pid_val))
+                        if int(pid_val.value) in owned_pids:
+                            target_hwnds.append(h)
+                    return True
+
+                EnumWindows(EnumWindowsProc(_cb), 0)
+                for h in target_hwnds[:1]:
+                    user32.ShowWindow(h, 9)  # SW_RESTORE
+                    restored = True
+                    foreground_activated = bool(user32.SetForegroundWindow(h))
     except Exception:
         pass
-    return brought
+    return {"restored": restored, "foreground_activated": foreground_activated}
 
 
 def _ensure_dedicated_session_started() -> Dict[str, Any]:
@@ -202,8 +215,9 @@ def open_whatsapp_web_browser() -> Dict[str, Any]:
     res = _ensure_dedicated_session_started()
     if res.get("status") == "already_connected":
         driver = connection_monitor.get_driver()
-        if driver is not None:
-            _bring_browser_window_to_foreground(driver)
+        vis = _bring_browser_window_to_foreground(driver) if driver is not None else {"restored": False, "foreground_activated": False}
+        res["window_visible"] = bool(vis.get("restored") or vis.get("foreground_activated"))
+        res["foreground_activated"] = bool(vis.get("foreground_activated"))
         return res
 
     driver = connection_monitor.get_driver()
@@ -217,12 +231,13 @@ def open_whatsapp_web_browser() -> Dict[str, Any]:
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Could not navigate to WhatsApp Web: {e}")
 
-    visible = _bring_browser_window_to_foreground(driver)
+    vis = _bring_browser_window_to_foreground(driver)
     return {
         "success": True,
         "stage": "awaiting_manual_login",
         "status": "awaiting_manual_login",
-        "window_visible": visible,
+        "window_visible": bool(vis.get("restored") or vis.get("foreground_activated")),
+        "foreground_activated": bool(vis.get("foreground_activated")),
         "connection": connection_monitor.get_live_status(),
     }
 

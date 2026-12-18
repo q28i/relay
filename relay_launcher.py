@@ -202,14 +202,14 @@ def main():
             webbrowser.open(f"http://{host}:{target_port}")
             lock.release()
             sys.exit(0)
-        # Otherwise find next free port
-        target_port = find_available_port(start_port=8001, host=host)
+        # Otherwise find next free Studio port
+        target_port = find_available_port(start_port=8011, host=host)
 
     url = f"http://{host}:{target_port}"
     save_runtime_state(host, target_port)
 
     print("=" * 65)
-    print("  [RELAY] WhatsApp Bulk Messenger Pro - Desktop Launcher")
+    print("  [RELAY STUDIO] WhatsApp Automation Workspace")
     print("=" * 65)
     print(f"  * Mode            : {'Packaged Desktop Executable' if is_frozen() else 'Development'}")
     print(f"  * Data Directory  : {get_user_data_dir()}")
@@ -221,32 +221,101 @@ def main():
     browser_thread = threading.Thread(target=poll_and_launch_browser, args=(url,), daemon=True)
     browser_thread.start()
 
-    # 5. Clean Exit Handlers
-    def cleanup(*args):
-        logger.info("Cleaning up Relay runtime state...")
-        clear_runtime_state()
-        lock.release()
-        sys.exit(0)
-
-    signal.signal(signal.SIGINT, cleanup)
-    signal.signal(signal.SIGTERM, cleanup)
-
-    # 6. Start ASGI Server
+    # 5. Start ASGI Server with coordinated graceful shutdown & Windows System Tray
     import uvicorn
     from backend.app import app
 
+    config = uvicorn.Config(
+        app,
+        host=host,
+        port=target_port,
+        log_level="info",
+        access_log=False,
+    )
+    server = uvicorn.Server(config)
+    app.state.uvicorn_server = server
+
+    tray_icon = None
+
+    def request_graceful_exit(*args):
+        logger.info("Coordinated shutdown requested...")
+        server.should_exit = True
+        if tray_icon is not None:
+            try:
+                tray_icon.stop()
+            except Exception:
+                pass
+
+    signal.signal(signal.SIGINT, request_graceful_exit)
+    signal.signal(signal.SIGTERM, request_graceful_exit)
+
+    def _start_tray():
+        nonlocal tray_icon
+        if sys.platform != "win32":
+            return
+        try:
+            import pystray
+            from PIL import Image, ImageDraw
+            img = Image.new("RGB", (64, 64), (15, 118, 110))
+            draw = ImageDraw.Draw(img)
+            draw.rectangle([16, 16, 48, 48], outline=(255, 255, 255), width=4)
+
+            def _open_studio(icon, item):
+                webbrowser.open(url)
+
+            def _open_whatsapp(icon, item):
+                try:
+                    req = urllib.request.Request(f"{url}/api/whatsapp/open-browser", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+                    urllib.request.urlopen(req, timeout=5)
+                except Exception:
+                    webbrowser.open(url)
+
+            def _check_updates(icon, item):
+                try:
+                    req = urllib.request.Request(f"{url}/api/updates/check", data=b'{"channel":"stable"}', headers={"Content-Type": "application/json"}, method="POST")
+                    urllib.request.urlopen(req, timeout=5)
+                except Exception:
+                    pass
+                webbrowser.open(url)
+
+            def _open_logs(icon, item):
+                log_dir = os.path.join(get_user_data_dir(), "logs")
+                os.makedirs(log_dir, exist_ok=True)
+                try:
+                    os.startfile(log_dir)
+                except Exception:
+                    pass
+
+            def _exit_app(icon, item):
+                request_graceful_exit()
+
+            menu = pystray.Menu(
+                pystray.MenuItem("Open Relay Studio", _open_studio, default=True),
+                pystray.MenuItem("Open WhatsApp", _open_whatsapp),
+                pystray.MenuItem("Check for Updates", _check_updates),
+                pystray.MenuItem("Open Logs", _open_logs),
+                pystray.MenuItem("Exit", _exit_app),
+            )
+            tray_icon = pystray.Icon("RelayStudio", img, "Relay Studio", menu)
+            tray_icon.run()
+        except Exception as e:
+            logger.debug(f"System tray unavailable: {e}")
+
+    threading.Thread(target=_start_tray, name="RelayTrayThread", daemon=True).start()
+
     try:
-        uvicorn.run(
-            app,
-            host=host,
-            port=target_port,
-            log_level="info",
-            access_log=False
-        )
+        server.run()
     except KeyboardInterrupt:
         pass
     finally:
-        cleanup()
+        logger.info("Cleaning up Relay runtime state...")
+        if tray_icon is not None:
+            try:
+                tray_icon.stop()
+            except Exception:
+                pass
+        clear_runtime_state()
+        lock.release()
 
 
 def _init_early_startup_log() -> str:

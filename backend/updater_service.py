@@ -422,30 +422,39 @@ class RelayUpdaterService:
 
             calculated_sha256 = hasher.hexdigest().lower()
 
-            # Verify checksum against SHA256SUMS.txt if available
+            # Verify checksum against SHA256SUMS.txt (exact filename match)
             if checksums_url:
-                try:
-                    c_req = urllib.request.Request(checksums_url, headers=headers)
-                    with urllib.request.urlopen(c_req, timeout=10) as c_resp:
-                        c_text = c_resp.read().decode("utf-8")
-                        # Format in SHA256SUMS.txt: <hash>  <filename>
-                        expected_hash = None
-                        for line in c_text.splitlines():
-                            parts = line.strip().split()
-                            if len(parts) >= 2:
-                                h, fn = parts[0].lower(), parts[1].lower()
-                                if fn.endswith(".exe") or "relay" in fn:
-                                    expected_hash = h
-                                    break
-                        if expected_hash and expected_hash != calculated_sha256:
-                            raise ValueError(
-                                f"SHA-256 verification failed! Expected {expected_hash}, calculated {calculated_sha256}"
-                            )
-                        logger.info("SHA-256 verified successfully against release checksums manifest.")
-                except Exception as ce:
-                    if "SHA-256 verification failed" in str(ce):
-                        raise
-                    logger.warning(f"Could not verify SHA256SUMS.txt: {ce}")
+                c_req = urllib.request.Request(checksums_url, headers=headers)
+                with urllib.request.urlopen(c_req, timeout=10) as c_resp:
+                    c_text = c_resp.read().decode("utf-8")
+                target_basename = os.path.basename(target_url.split("?")[0]).lower()
+                expected_hash = None
+                for line in c_text.splitlines():
+                    parts = line.strip().split()
+                    if len(parts) >= 2:
+                        h, fn = parts[0].lower(), os.path.basename(parts[1]).lower()
+                        if fn == target_basename or (not target_basename and fn.endswith(".exe")):
+                            expected_hash = h
+                            break
+                if not expected_hash:
+                    raise ValueError(f"SHA256SUMS.txt does not contain an entry for {target_basename}")
+                if expected_hash != calculated_sha256:
+                    raise ValueError(
+                        f"SHA-256 verification failed! Expected {expected_hash}, calculated {calculated_sha256}"
+                    )
+                logger.info("SHA-256 verified successfully against release checksums manifest.")
+
+            # Verify Ed25519 signed release manifest if configured or provided
+            pub_key_hex = os.environ.get("RELAY_UPDATE_PUBLIC_KEY_HEX", "").strip()
+            manifest_url = self._latest_release_info.get("manifest_url") if self._latest_release_info else None
+            manifest_sig_url = self._latest_release_info.get("manifest_sig_url") if self._latest_release_info else None
+            if pub_key_hex and manifest_url and manifest_sig_url:
+                m_bytes = urllib.request.urlopen(urllib.request.Request(manifest_url, headers=headers), timeout=10).read()
+                sig_hex = urllib.request.urlopen(urllib.request.Request(manifest_sig_url, headers=headers), timeout=10).read().decode("utf-8").strip()
+                expected_ver = (self._latest_release_info.get("version") or "").lstrip("vV")
+                target_basename = os.path.basename(target_url.split("?")[0])
+                if not self.verify_release_manifest(m_bytes, sig_hex, expected_ver, target_basename, calculated_sha256, pub_key_hex):
+                    raise ValueError("Ed25519 release manifest signature or metadata verification failed.")
 
             if os.path.exists(final_path):
                 os.remove(final_path)
@@ -591,6 +600,30 @@ class RelayUpdaterService:
             from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
             pub_key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(public_key_hex.strip()))
             pub_key.verify(bytes.fromhex(signature_hex.strip()), manifest_bytes)
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def verify_release_manifest(
+        manifest_bytes: bytes,
+        signature_hex: str,
+        expected_version: str,
+        expected_asset: str,
+        expected_sha256: str,
+        public_key_hex: str,
+    ) -> bool:
+        """Verifies Ed25519 signature AND exact version, asset filename, and SHA-256 inside the manifest."""
+        if not RelayUpdaterService.verify_manifest_signature(manifest_bytes, signature_hex, public_key_hex):
+            return False
+        try:
+            data = json.loads(manifest_bytes.decode("utf-8"))
+            if str(data.get("version", "")).lstrip("vV") != str(expected_version).lstrip("vV"):
+                return False
+            if str(data.get("asset_name", "")).lower() != str(expected_asset).lower():
+                return False
+            if str(data.get("sha256", "")).lower() != str(expected_sha256).lower():
+                return False
             return True
         except Exception:
             return False
