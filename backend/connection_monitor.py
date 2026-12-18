@@ -1105,7 +1105,7 @@ class ConnectionMonitor:
                 pass
 
             pers_pref = pref.get("preferred_personal_profile") if pref else None
-            if pers_pref:
+            if pers_pref and p_dir != "__dedicated__":
                 pers_b = pers_pref.get("browser", "chrome")
                 pers_p = pers_pref.get("profile_dir", "Profile 10")
                 pers_name = pers_pref.get("profile_name", "whatsapp auto")

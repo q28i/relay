@@ -13,7 +13,7 @@
   <script>
     (function() {
       try {
-        const stored = localStorage.getItem('theme') || 'system';
+        const stored = localStorage.getItem('theme') || 'light';
         let effective = stored;
         if (stored === 'system') {
           effective = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'void' : 'light';
@@ -44,7 +44,7 @@
     <ul class="sidebar-nav">
       <li class="nav-group-label">Workspace</li>
       <li>
-        <button class="nav-link" data-tab="dashboard" onclick="app.navigate('dashboard')">
+        <button class="nav-link active" data-tab="dashboard" onclick="app.navigate('dashboard')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
           <span class="nav-label">Command Center</span>
         </button>
@@ -56,7 +56,7 @@
         </button>
       </li>
       <li>
-        <button class="nav-link active" data-tab="templates" onclick="app.navigate('templates')">
+        <button class="nav-link" data-tab="templates" onclick="app.navigate('templates')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
           <span class="nav-label">Message Studio</span>
         </button>
@@ -100,21 +100,25 @@
     <!-- Topbar Header -->
     <header class="app-topbar">
       <div>
-        <h1 class="page-title" id="page-heading">Templates</h1>
+        <h1 class="page-title" id="page-heading">Command Center</h1>
       </div>
       <div class="topbar-actions">
+        <button type="button" id="btn-cmd-palette" class="cmd-trigger-btn" onclick="window.studioShell && window.studioShell.openCommandPalette()">
+          <span>Quick actions...</span>
+          <span class="cmd-kbd">Ctrl K</span>
+        </button>
         <div class="status-pill" id="topbar-session-pill" title="Messaging Session Status">
           <span class="status-indicator offline" id="topbar-session-dot"></span>
           <span id="topbar-session-text">Disconnected</span>
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="app.navigate('settings')">
-          Connection
+        <button class="btn btn-primary btn-sm" id="topbar-connect-btn" onclick="window.studioShell ? window.studioShell.connectWhatsApp() : app.navigate('settings')">
+          Connect WhatsApp
         </button>
       </div>
     </header>
 
-    <!-- SECTION 1: TEMPLATES (THE CORE REUSABLE WORKSPACE) -->
-    <section class="page-container active" id="tab-templates">
+    <!-- SECTION 1: TEMPLATES (MESSAGE STUDIO) -->
+    <section class="page-container" id="tab-templates">
       <!-- 1. TEMPLATE LIST VIEW -->
       <div id="template-list-view">
         <!-- Top Controls: Search, Filter & Actions -->
@@ -358,8 +362,8 @@
       </div>
     </section>
 
-    <!-- SECTION 1B: DASHBOARD (LEGACY ALIAS) -->
-    <section class="page-container" id="tab-dashboard">
+    <!-- SECTION 1B: COMMAND CENTER -->
+    <section class="page-container active" id="tab-dashboard">
       <!-- Active Campaign Banner (Appears only during an active send) -->
       <div class="card" id="active-job-banner" style="display: none; border-color: var(--primary);">
         <div class="card-body" style="padding: 1rem 1.25rem;">
@@ -381,48 +385,47 @@
       </div>
 
       <!-- Context-Aware Hero / Readiness Banner -->
-      <div class="card" style="margin-bottom: 1.25rem;">
-        <div class="card-body" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.15rem 1.25rem;">
-          <div>
-            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-              <h2 style="font-size: 1.05rem; font-weight: 600; margin: 0;" id="dash-ready-heading">Ready to Dispatch</h2>
-              <span class="badge badge-neutral" id="dash-conn-badge" style="font-size: 0.72rem;">Checking</span>
-            </div>
-            <p style="font-size: 0.825rem; color: var(--text-secondary); margin: 0;" id="dash-ready-sub">
-              Checking contacts and messaging connection status...
-            </p>
+      <div class="studio-hero-bar is-disconnected" id="studio-hero-bar">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+            <h2 style="font-size: 1rem; font-weight: 600; margin: 0;" id="dash-ready-heading">WhatsApp Disconnected</h2>
+            <span class="badge badge-neutral" id="dash-conn-badge" style="font-size: 0.72rem;">Action Required</span>
           </div>
-          <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <button class="btn btn-primary btn-sm" id="dash-hero-action-btn" onclick="app.navigate('campaigns')">Start Campaign</button>
-          </div>
+          <p style="font-size: 0.825rem; color: var(--text-secondary); margin: 0;" id="dash-ready-sub">
+            Connect your WhatsApp account via one-click QR pairing before dispatching campaigns.
+          </p>
+        </div>
+        <div class="studio-action-bar">
+          <button class="btn btn-primary btn-sm" id="dash-hero-action-btn" onclick="window.studioShell ? window.studioShell.connectWhatsApp() : app.navigate('settings')">Connect WhatsApp</button>
+          <button class="btn btn-secondary btn-sm" onclick="app.navigate('campaigns')">Campaign Studio</button>
         </div>
       </div>
 
-      <!-- Small 3-Action "Get Started" Panel (Shown only when app is empty/incomplete) -->
-      <div class="studio-kpi-grid" id="studio-command-center-kpis">
-        <div class="studio-kpi-card">
+      <!-- Unified 5-Cell Operational Metrics Strip -->
+      <div class="studio-metrics-strip" id="studio-command-center-kpis">
+        <div class="studio-metric-cell">
           <div class="studio-kpi-label">WhatsApp</div>
-          <div class="studio-kpi-value" id="cc-wa-status">Checking...</div>
+          <div class="studio-kpi-value" id="cc-wa-status" style="font-size: 14px;">Disconnected</div>
           <div class="studio-kpi-sub" id="cc-wa-sub">Relay Studio</div>
         </div>
-        <div class="studio-kpi-card">
+        <div class="studio-metric-cell">
           <div class="studio-kpi-label">Audience</div>
           <div class="studio-kpi-value" id="cc-contacts-count">—</div>
           <div class="studio-kpi-sub">Total contacts</div>
         </div>
-        <div class="studio-kpi-card">
+        <div class="studio-metric-cell">
           <div class="studio-kpi-label">Message Studio</div>
           <div class="studio-kpi-value" id="cc-templates-count">—</div>
           <div class="studio-kpi-sub"><span id="cc-media-count">—</span> media assets</div>
         </div>
-        <div class="studio-kpi-card">
+        <div class="studio-metric-cell">
           <div class="studio-kpi-label">Campaigns</div>
           <div class="studio-kpi-value" id="cc-campaigns-active">0</div>
           <div class="studio-kpi-sub" id="cc-campaigns-total">Active / queued</div>
         </div>
-        <div class="studio-kpi-card">
+        <div class="studio-metric-cell">
           <div class="studio-kpi-label">Updates</div>
-          <div class="studio-kpi-value" id="cc-update-status" style="font-size: 1.15rem;">Checking...</div>
+          <div class="studio-kpi-value" id="cc-update-status" style="font-size: 14px;">Checking...</div>
           <div class="studio-kpi-sub" id="cc-update-channel">Channel: beta</div>
         </div>
       </div>
@@ -3083,6 +3086,25 @@
         <button type="button" class="btn btn-secondary btn-sm" onclick="app.closePhonePairingModal()">Cancel</button>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-pairing-retry" style="display: none;" onclick="app.resetPhonePairingView()">Enter Different Number</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Command Palette (Ctrl+K) -->
+  <div class="cmd-palette-backdrop" id="modal-command-palette" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="cmd-palette-dialog">
+      <input type="text" id="cmd-palette-input" class="cmd-palette-input" placeholder="Type a command or jump to workspace..." autocomplete="off">
+      <div class="cmd-palette-list" id="cmd-palette-list"></div>
+    </div>
+  </div>
+
+  <!-- 420px Slide-Over Detail Drawer -->
+  <div class="studio-drawer-backdrop" id="studio-detail-drawer" role="dialog" aria-modal="true" aria-label="Detail Inspector">
+    <div class="studio-drawer">
+      <div class="studio-drawer-header">
+        <strong id="studio-drawer-title">Details</strong>
+        <button type="button" class="btn btn-subtle btn-sm" onclick="window.studioShell && window.studioShell.closeDrawer()">Esc</button>
+      </div>
+      <div class="studio-drawer-body" id="studio-drawer-body"></div>
     </div>
   </div>
 

@@ -677,15 +677,15 @@ class WhatsAppDashboardApp {
       }
 
       if (!isSigned) {
-        if (headingEl) headingEl.textContent = 'Browser Connection Needed';
+        if (headingEl) headingEl.textContent = 'WhatsApp Disconnected';
         if (subEl) {
           subEl.textContent = conn.status === 'Needs QR sign-in'
             ? 'Browser opened. Please scan the QR code to finish linking your session.'
-            : 'Select and link an existing browser profile with WhatsApp Web to begin.';
+            : 'Connect your WhatsApp account via one-click QR pairing to begin.';
         }
         if (heroBtn) {
-          heroBtn.textContent = 'Connect Browser';
-          heroBtn.onclick = () => this.navigate('settings');
+          heroBtn.textContent = 'Connect WhatsApp';
+          heroBtn.onclick = () => (window.studioShell ? window.studioShell.connectWhatsApp() : this.openQrPairingModal());
         }
       } else if (totalContacts === 0) {
         if (headingEl) headingEl.textContent = 'Audience Needed';

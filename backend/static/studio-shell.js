@@ -12,7 +12,120 @@ export class RelayStudioShell {
     this.initialized = true;
     this._initSidebarCollapse();
     this._bindNavigationObserver();
+    this._initCommandPalette();
     this.refreshCommandCenter();
+  }
+
+  _initCommandPalette() {
+    const backdrop = document.getElementById('modal-command-palette');
+    const input = document.getElementById('cmd-palette-input');
+    if (!backdrop || !input) return;
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        this.openCommandPalette();
+      } else if (e.key === 'Escape') {
+        this.closeCommandPalette();
+        this.closeDrawer();
+      }
+    });
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) this.closeCommandPalette();
+    });
+
+    input.addEventListener('input', () => this._renderCommandItems(input.value));
+  }
+
+  _getCommands() {
+    return [
+      { label: 'Go to Command Center', kbd: 'G D', run: () => window.app?.navigate('dashboard') },
+      { label: 'Go to Audience', kbd: 'G A', run: () => window.app?.navigate('contacts') },
+      { label: 'Go to Message Studio', kbd: 'G M', run: () => window.app?.navigate('templates') },
+      { label: 'Go to Asset Library', kbd: 'G L', run: () => window.app?.navigate('media') },
+      { label: 'Go to Campaigns & Dispatch', kbd: 'G C', run: () => window.app?.navigate('campaigns') },
+      { label: 'Go to Control Panel & Accounts', kbd: 'G S', run: () => window.app?.navigate('settings') },
+      { label: 'Go to Support Center', kbd: 'G ?', run: () => window.app?.navigate('support') },
+      { label: 'Connect WhatsApp (QR Pairing)', kbd: 'W Q', run: () => this.connectWhatsApp() },
+      { label: 'Toggle Light / Dark Theme', kbd: 'T', run: () => window.app?.setTheme && window.app.setTheme(document.documentElement.getAttribute('data-theme') === 'void' ? 'light' : 'void', true) },
+      { label: 'Check for Updates', kbd: 'U', run: () => { window.app?.navigate('settings'); window.app?.checkForUpdates && window.app.checkForUpdates(); } },
+    ];
+  }
+
+  openCommandPalette() {
+    const backdrop = document.getElementById('modal-command-palette');
+    const input = document.getElementById('cmd-palette-input');
+    if (!backdrop || !input) return;
+    backdrop.classList.add('open');
+    input.value = '';
+    this._renderCommandItems('');
+    setTimeout(() => input.focus(), 20);
+  }
+
+  closeCommandPalette() {
+    const backdrop = document.getElementById('modal-command-palette');
+    if (backdrop) backdrop.classList.remove('open');
+  }
+
+  _renderCommandItems(query) {
+    const list = document.getElementById('cmd-palette-list');
+    if (!list) return;
+    const q = (query || '').trim().toLowerCase();
+    const items = this._getCommands().filter((c) => !q || c.label.toLowerCase().includes(q));
+    list.textContent = '';
+    items.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cmd-palette-item';
+      const lbl = document.createElement('span');
+      lbl.textContent = item.label;
+      const kbd = document.createElement('span');
+      kbd.className = 'cmd-kbd';
+      kbd.textContent = item.kbd;
+      btn.appendChild(lbl);
+      btn.appendChild(kbd);
+      btn.addEventListener('click', () => {
+        this.closeCommandPalette();
+        item.run();
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  openDrawer(title, contentNodeOrText) {
+    const backdrop = document.getElementById('studio-detail-drawer');
+    const titleEl = document.getElementById('studio-drawer-title');
+    const bodyEl = document.getElementById('studio-drawer-body');
+    if (!backdrop || !titleEl || !bodyEl) return;
+    titleEl.textContent = String(title || 'Details');
+    bodyEl.textContent = '';
+    if (typeof contentNodeOrText === 'string') {
+      bodyEl.textContent = contentNodeOrText;
+    } else if (contentNodeOrText instanceof Node) {
+      bodyEl.appendChild(contentNodeOrText);
+    }
+    backdrop.classList.add('open');
+  }
+
+  closeDrawer() {
+    const backdrop = document.getElementById('studio-detail-drawer');
+    if (backdrop) backdrop.classList.remove('open');
+  }
+
+  async connectWhatsApp() {
+    try {
+      await apiRequest('/api/browser-profile/dedicated', { method: 'POST', body: { browser_id: 'chrome' } }).catch(() => null);
+      if (window.app && typeof window.app.openQrPairingModal === 'function') {
+        window.app.openQrPairingModal();
+        return;
+      }
+      window.app?.navigate('settings');
+    } catch (e) {
+      if (window.app?.showToast) {
+        window.app.showToast(normalizeErrorMessage(e, 'Could not start WhatsApp pairing.'), 'error');
+      }
+    }
   }
 
   _initSidebarCollapse() {
@@ -73,6 +186,32 @@ export class RelayStudioShell {
       const waState = (conn.state || conn.status || '').toLowerCase();
       const waConnected = Boolean(conn.authenticated || waState === 'connected' || waState === 'ready');
       setText('cc-wa-status', waConnected ? 'Connected' : (conn.state_label || 'Disconnected'));
+      const hero = document.getElementById('studio-hero-bar');
+      const heroHeading = document.getElementById('dash-ready-heading');
+      const heroSub = document.getElementById('dash-ready-sub');
+      const heroBadge = document.getElementById('dash-conn-badge');
+      const heroBtn = document.getElementById('dash-hero-action-btn');
+      if (hero) {
+        hero.classList.toggle('is-connected', waConnected);
+        hero.classList.toggle('is-disconnected', !waConnected);
+      }
+      if (waConnected) {
+        if (heroHeading) heroHeading.textContent = 'WhatsApp Connected — Ready to Dispatch';
+        if (heroSub) heroSub.textContent = 'Your isolated Relay browser session is active and verified.';
+        if (heroBadge) heroBadge.textContent = 'Connected';
+        if (heroBtn) {
+          heroBtn.textContent = 'New Campaign';
+          heroBtn.onclick = () => window.app?.navigate('campaigns');
+        }
+      } else {
+        if (heroHeading) heroHeading.textContent = 'WhatsApp Disconnected';
+        if (heroSub) heroSub.textContent = 'Connect your WhatsApp account via one-click QR pairing before dispatching campaigns.';
+        if (heroBadge) heroBadge.textContent = 'Action Required';
+        if (heroBtn) {
+          heroBtn.textContent = 'Connect WhatsApp';
+          heroBtn.onclick = () => this.connectWhatsApp();
+        }
+      }
     } else if (health) {
       setText('cc-wa-status', 'Disconnected');
     }
