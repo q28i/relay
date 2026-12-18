@@ -2999,9 +2999,11 @@
         <p style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 0.5rem;">
           Open WhatsApp &rarr; <strong>Linked Devices</strong> &rarr; <strong>Link a Device</strong>
         </p>
-        <div id="qr-pairing-status" style="font-size: 0.78rem; color: var(--text-muted);">Waiting for connection...</div>
+        <div id="qr-pairing-status" style="font-size: 0.78rem; color: var(--text-muted);">Preparing secure session...</div>
+        <div id="qr-pairing-error" style="display: none; margin-top: 0.65rem; padding: 0.5rem 0.75rem; font-size: 0.78rem; color: var(--err); background: var(--danger-subtle); border: 1px solid var(--err); border-radius: var(--radius-sm);"></div>
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: space-between; gap: 0.5rem;">
+      <div class="modal-footer" style="display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-qr-retry" style="display: none;" onclick="window.studioShell ? window.studioShell.connectWhatsApp() : app.openQrPairingModal()">Retry</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="app.closeQrPairingModal(); app.openPhonePairingModal();">Link with Phone</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="app.closeQrPairingModal(); app.executeConnectionAction('open_whatsapp', 'Open Browser');">Open Browser</button>
         <button type="button" class="btn btn-subtle btn-sm" onclick="app.closeQrPairingModal()">Cancel</button>

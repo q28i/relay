@@ -69,3 +69,70 @@ def test_updater_rejects_untrusted_download_url():
     ok, msg = svc.download_installer(download_url="https://evil.example.com/Relay-Setup.exe")
     assert ok is False
     assert "untrusted" in msg.lower()
+
+
+def test_connect_whatsapp_preserves_healthy_session(monkeypatch):
+    from backend.app import app
+    from unittest.mock import MagicMock
+    client = TestClient(app)
+    fake_driver = MagicMock()
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_driver", lambda: fake_driver)
+    monkeypatch.setattr("backend.whatsapp_pairing.whatsapp_pairing.is_driver_logged_in", lambda d: True)
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_live_status", lambda: {"state": "CONNECTED"})
+
+    res = client.post("/api/whatsapp/connect", json={})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["stage"] == "connected"
+    assert data["status"] == "already_connected"
+
+
+def test_qr_endpoint_verifies_whatsapp_origin_and_reports_launch_failure(monkeypatch):
+    from backend.app import app
+    from backend.connection_monitor import ConnectionState
+    from unittest.mock import MagicMock
+    client = TestClient(app)
+
+    # 1. Launch failure surfaces sanitized stage='failed'
+    monkeypatch.setattr(
+        "backend.connection_monitor.connection_monitor.get_live_status",
+        lambda: {"state": ConnectionState.LAUNCH_FAILED, "safe_error_reason": "Chrome binary not found"},
+    )
+    res_fail = client.get("/api/whatsapp/qr")
+    assert res_fail.status_code == 200
+    assert res_fail.json()["stage"] == "failed"
+    assert "Chrome binary not found" in res_fail.json()["error"]
+
+    # 2. Non-WhatsApp origin never extracts QR
+    fake_driver = MagicMock()
+    fake_driver.current_url = "https://evil.example.com/"
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_live_status", lambda: {"state": "OPENING"})
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_driver", lambda: fake_driver)
+    monkeypatch.setattr("backend.whatsapp_pairing.whatsapp_pairing.is_driver_logged_in", lambda d: False)
+    res_origin = client.get("/api/whatsapp/qr")
+    assert res_origin.status_code == 200
+    assert res_origin.json()["available"] is False
+    assert res_origin.json()["stage"] == "opening_whatsapp"
+
+
+def test_connect_whatsapp_endpoint_uses_valid_browser_and_state_attributes(monkeypatch):
+    from backend.app import app
+    from backend.connection_monitor import ConnectionState
+    client = TestClient(app)
+
+    monkeypatch.setattr("backend.connection_monitor.connection_monitor.get_driver", lambda: None)
+    monkeypatch.setattr(
+        "backend.connection_monitor.connection_monitor.start_monitoring",
+        lambda **kwargs: {"state": ConnectionState.STARTING_BROWSER, "current_activity": "Starting browser..."},
+    )
+    res_conn = client.post("/api/whatsapp/connect", json={})
+    assert res_conn.status_code == 200
+    assert res_conn.json()["stage"] == "starting_browser"
+
+    monkeypatch.setattr(
+        "backend.connection_monitor.connection_monitor.get_live_status",
+        lambda: {"state": ConnectionState.STARTING_BROWSER},
+    )
+    res_qr = client.get("/api/whatsapp/qr")
+    assert res_qr.status_code == 200
+    assert res_qr.json()["stage"] == "starting_browser"

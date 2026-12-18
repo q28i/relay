@@ -13,7 +13,10 @@ import ctypes
 import shutil
 import subprocess
 import re
+import logging
 from typing import List, Dict, Optional, Tuple, Any
+
+logger = logging.getLogger("BrowserManager")
 
 try:
     import winreg
@@ -760,13 +763,13 @@ class BrowserManager:
                     os.path.expanduser("~/.cache/selenium/chromedriver/*/*/chromedriver*")
                 ]
                 for cp in cache_patterns:
-                    matches = glob.glob(cp)
+                    matches = sorted(glob.glob(cp), reverse=True)
                     if matches and os.path.isfile(matches[0]):
                         return ChromeService(executable_path=matches[0])
             elif driver_type == "edge":
                 from selenium.webdriver.edge.service import Service as EdgeService
                 cache_pattern = os.path.expanduser("~/.cache/selenium/msedgedriver/win64/*/msedgedriver.exe")
-                matches = glob.glob(cache_pattern)
+                matches = sorted(glob.glob(cache_pattern), reverse=True)
                 if matches and os.path.isfile(matches[0]):
                     return EdgeService(executable_path=matches[0])
                 which_path = shutil.which("msedgedriver")
@@ -860,7 +863,15 @@ class BrowserManager:
 
                 service = cls._find_cached_service(driver_type)
                 if service:
-                    driver = webdriver.Chrome(service=service, options=options)
+                    try:
+                        driver = webdriver.Chrome(service=service, options=options)
+                    except Exception as drv_err:
+                        err_lower = str(drv_err).lower()
+                        if "only supports" in err_lower or "session not created" in err_lower:
+                            logger.warning(f"Cached ChromeDriver incompatible ({drv_err}); falling back to Selenium Manager...")
+                            driver = webdriver.Chrome(options=options)
+                        else:
+                            raise
                 else:
                     driver = webdriver.Chrome(options=options)
 
@@ -886,7 +897,15 @@ class BrowserManager:
 
                 service = cls._find_cached_service("edge")
                 if service:
-                    driver = webdriver.Edge(service=service, options=options)
+                    try:
+                        driver = webdriver.Edge(service=service, options=options)
+                    except Exception as drv_err:
+                        err_lower = str(drv_err).lower()
+                        if "only supports" in err_lower or "session not created" in err_lower:
+                            logger.warning(f"Cached EdgeDriver incompatible ({drv_err}); falling back to Selenium Manager...")
+                            driver = webdriver.Edge(options=options)
+                        else:
+                            raise
                 else:
                     driver = webdriver.Edge(options=options)
 

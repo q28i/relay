@@ -6400,11 +6400,48 @@ class WhatsAppDashboardApp {
   }
 
   // --- WhatsApp QR Code Pairing Methods ---
-  openQrPairingModal() {
+  openQrPairingModal(opts = {}) {
+    this._qrPollStartedAt = Date.now();
+    this._qrHadFailure = false;
+    const img = document.getElementById('qr-pairing-img');
+    const loading = document.getElementById('qr-pairing-loading');
+    const statusEl = document.getElementById('qr-pairing-status');
+    const errEl = document.getElementById('qr-pairing-error');
+    const retryBtn = document.getElementById('btn-qr-retry');
+    if (img) { img.style.display = 'none'; img.src = ''; }
+    if (loading) { loading.style.display = 'block'; loading.textContent = 'Preparing secure session...'; }
+    if (statusEl) statusEl.textContent = 'Preparing secure session...';
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (retryBtn) retryBtn.style.display = 'none';
+
     this.openModal('modal-qr-pairing');
+    if (!opts.skipConnect) {
+      this.api('/api/whatsapp/connect', { method: 'POST', body: {}, silent: true }).catch((e) => {
+        this.showQrPairingError(this.normalizeErrorMessage(e, 'Could not start Relay browser session.'));
+      });
+    }
     this._pollQrCode();
     if (this._qrPollTimer) clearInterval(this._qrPollTimer);
-    this._qrPollTimer = setInterval(() => this._pollQrCode(), 2000);
+    this._qrPollTimer = setInterval(() => this._pollQrCode(), 1500);
+  }
+
+  showQrPairingError(msg) {
+    this._qrHadFailure = true;
+    if (this._qrPollTimer) {
+      clearInterval(this._qrPollTimer);
+      this._qrPollTimer = null;
+    }
+    const loading = document.getElementById('qr-pairing-loading');
+    const statusEl = document.getElementById('qr-pairing-status');
+    const errEl = document.getElementById('qr-pairing-error');
+    const retryBtn = document.getElementById('btn-qr-retry');
+    if (loading) loading.textContent = 'Connection paused';
+    if (statusEl) statusEl.textContent = 'Startup failed. You can retry or open the browser directly.';
+    if (errEl) {
+      errEl.textContent = this.normalizeErrorMessage(msg, 'Browser startup failed.');
+      errEl.style.display = 'block';
+    }
+    if (retryBtn) retryBtn.style.display = 'inline-block';
   }
 
   closeQrPairingModal() {
@@ -6416,29 +6453,51 @@ class WhatsAppDashboardApp {
   }
 
   async _pollQrCode() {
+    if (this._qrHadFailure) return;
     const img = document.getElementById('qr-pairing-img');
     const loading = document.getElementById('qr-pairing-loading');
     const statusEl = document.getElementById('qr-pairing-status');
+    const stageLabels = {
+      preparing_session: 'Preparing secure session...',
+      starting_browser: 'Starting browser...',
+      opening_whatsapp: 'Opening WhatsApp...',
+      loading_qr: 'Loading QR code...',
+      ready_to_scan: 'Scan QR code with your phone (auto-refreshes)...',
+      connected: 'Connected!',
+    };
     try {
       const res = await this.api('/api/whatsapp/qr', { silent: true });
       if (!res) return;
-      if (res.status === 'already_connected') {
+      if (res.status === 'already_connected' || res.stage === 'connected') {
         this.closeQrPairingModal();
         this.showToast('WhatsApp connected!', 'success');
         await this.loadBrowserConnection();
+        if (window.studioShell?.refreshCommandCenter) window.studioShell.refreshCommandCenter();
+        return;
+      }
+      if (res.stage === 'failed' || res.status === 'failed') {
+        this.showQrPairingError(res.error || 'Could not start browser session.');
         return;
       }
       if (res.available && res.qr_data_url && img) {
+        this._qrPollStartedAt = Date.now();
         img.src = res.qr_data_url;
         img.style.display = 'block';
         if (loading) loading.style.display = 'none';
-        if (statusEl) statusEl.textContent = 'Scan QR code with your phone (auto-refreshes)...';
+        if (statusEl) statusEl.textContent = stageLabels.ready_to_scan;
       } else {
+        const elapsedMs = Date.now() - (this._qrPollStartedAt || Date.now());
+        if (elapsedMs > 60000) {
+          this.showQrPairingError('Timed out waiting for WhatsApp Web QR code. Click Retry or Open Browser.');
+          return;
+        }
+        const label = stageLabels[res.stage] || 'Loading QR code...';
         if (img) img.style.display = 'none';
         if (loading) {
           loading.style.display = 'block';
-          loading.textContent = res.status === 'browser_not_running' ? 'Starting browser...' : 'Waiting for QR code...';
+          loading.textContent = label;
         }
+        if (statusEl) statusEl.textContent = label;
       }
     } catch (e) {}
   }

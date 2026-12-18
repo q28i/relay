@@ -114,16 +114,24 @@ export class RelayStudioShell {
   }
 
   async connectWhatsApp() {
+    if (window.app && typeof window.app.openQrPairingModal === 'function') {
+      window.app.openQrPairingModal({ skipConnect: true });
+    }
     try {
-      await apiRequest('/api/browser-profile/dedicated', { method: 'POST', body: { browser_id: 'chrome' } }).catch(() => null);
-      if (window.app && typeof window.app.openQrPairingModal === 'function') {
-        window.app.openQrPairingModal();
+      const res = await apiRequest('/api/whatsapp/connect', { method: 'POST', body: {} });
+      if (res && res.status === 'already_connected') {
+        if (window.app?.closeQrPairingModal) window.app.closeQrPairingModal();
+        if (window.app?.showToast) window.app.showToast('WhatsApp is already connected.', 'success');
+        if (window.app?.loadBrowserConnection) await window.app.loadBrowserConnection();
+        this.refreshCommandCenter();
         return;
       }
-      window.app?.navigate('settings');
     } catch (e) {
-      if (window.app?.showToast) {
-        window.app.showToast(normalizeErrorMessage(e, 'Could not start WhatsApp pairing.'), 'error');
+      const msg = normalizeErrorMessage(e, 'Could not start Relay browser session.');
+      if (window.app && typeof window.app.showQrPairingError === 'function') {
+        window.app.showQrPairingError(msg);
+      } else if (window.app?.showToast) {
+        window.app.showToast(msg, 'error');
       }
     }
   }

@@ -50,21 +50,122 @@ def cancel_pairing() -> Dict[str, Any]:
     return whatsapp_pairing.cancel_pairing()
 
 
+@router.post("/connect")
+def connect_whatsapp() -> Dict[str, Any]:
+    """
+    Coordinated one-click WhatsApp connection:
+    Preserves an already healthy authorized session; otherwise ensures the isolated
+    Dedicated Relay Session is selected and starts the browser + WhatsApp Web monitor.
+    """
+    from backend.connection_monitor import connection_monitor, ConnectionState
+    from config_manager import ConfigManager
+    from browser_manager import BrowserManager
+    from backend.database import db
+
+    driver = connection_monitor.get_driver()
+    if driver is not None:
+        try:
+            if whatsapp_pairing.is_driver_logged_in(driver):
+                return {
+                    "success": True,
+                    "stage": "connected",
+                    "status": "already_connected",
+                    "connection": connection_monitor.get_live_status(),
+                }
+        except Exception:
+            pass
+
+    cm = ConfigManager()
+    cfg = cm.get_config()
+    b_key = getattr(cfg, "browser", None) or "chrome"
+    installed = BrowserManager.get_installed_browsers()
+    if b_key not in installed or not installed[b_key].get("installed"):
+        for cand in ("chrome", "edge"):
+            if installed.get(cand, {}).get("installed"):
+                b_key = cand
+                break
+
+    if getattr(cfg, "profile_dir", None) != "__dedicated__":
+        cfg.browser = b_key
+        cfg.profile_dir = "__dedicated__"
+        cfg.profile_name = "Dedicated WhatsApp Session"
+        cm.save_config(cfg)
+        db.save_browser_profile_preference(
+            browser_id=b_key,
+            browser_family=b_key,
+            browser_exe_path="",
+            profile_display_name="Dedicated WhatsApp Session",
+            canonical_profile_dir="__dedicated__",
+            connection_mode="dedicated",
+            remember_profile=True,
+            auto_connect=False,
+        )
+
+    connection_monitor.update_profile_selection(
+        browser_key=b_key,
+        profile_dir="__dedicated__",
+        profile_name="Dedicated WhatsApp Session",
+        is_dedicated=True,
+    )
+
+    live_status = connection_monitor.start_monitoring(
+        browser_key=b_key,
+        profile_dir="__dedicated__",
+        profile_name="Dedicated WhatsApp Session",
+        headless=False,
+        force_restart=False,
+    )
+
+    state = live_status.get("state", "")
+    if state in (ConnectionState.LAUNCH_FAILED, ConnectionState.PROFILE_LOCKED):
+        err = live_status.get("safe_error_reason") or live_status.get("current_activity") or "Could not start Relay browser."
+        raise HTTPException(status_code=400, detail=err)
+
+    return {
+        "success": True,
+        "stage": "starting_browser",
+        "status": "starting",
+        "connection": live_status,
+    }
+
+
 @router.get("/qr")
 def get_whatsapp_qr() -> Dict[str, Any]:
     """
     Extracts the live WhatsApp Web pairing QR canvas as a PNG data URL
-    from the Relay-owned browser session. Never logs or caches QR data.
+    from the Relay-owned browser session after verifying the genuine WhatsApp origin.
+    Never logs or caches QR data.
     """
-    from backend.connection_monitor import connection_monitor
+    from backend.connection_monitor import connection_monitor, ConnectionState
     from selenium.webdriver.common.by import By
+
+    live = connection_monitor.get_live_status() or {}
+    state = live.get("state", "")
+    if state in (ConnectionState.LAUNCH_FAILED, ConnectionState.PROFILE_LOCKED):
+        err = live.get("safe_error_reason") or live.get("current_activity") or "Browser startup failed."
+        return {
+            "available": False,
+            "stage": "failed",
+            "status": "failed",
+            "error": err,
+            "qr_data_url": None,
+        }
 
     driver = connection_monitor.get_driver()
     if driver is None:
-        return {"available": False, "status": "browser_not_running", "qr_data_url": None}
+        stage = "starting_browser" if state in (ConnectionState.STARTING_BROWSER, ConnectionState.CHECKING_BROWSER, ConnectionState.RESOLVING_CONFLICT) else "preparing_session"
+        return {"available": False, "stage": stage, "status": "browser_not_running", "qr_data_url": None}
 
     if whatsapp_pairing.is_driver_logged_in(driver):
-        return {"available": False, "status": "already_connected", "qr_data_url": None}
+        return {"available": False, "stage": "connected", "status": "already_connected", "qr_data_url": None}
+
+    # Verify genuine WhatsApp Web origin before inspecting DOM or extracting QR
+    try:
+        cur_url = (driver.current_url or "").lower()
+    except Exception:
+        cur_url = ""
+    if not cur_url.startswith("https://web.whatsapp.com"):
+        return {"available": False, "stage": "opening_whatsapp", "status": "opening_whatsapp", "qr_data_url": None}
 
     try:
         canvases = driver.find_elements(By.CSS_SELECTOR, "canvas[aria-label*='Scan'], canvas")
@@ -72,8 +173,8 @@ def get_whatsapp_qr() -> Dict[str, Any]:
             if c.is_displayed():
                 data_url = driver.execute_script("return arguments[0].toDataURL('image/png');", c)
                 if data_url and str(data_url).startswith("data:image/png;base64,"):
-                    return {"available": True, "status": "waiting_for_qr", "qr_data_url": data_url}
+                    return {"available": True, "stage": "ready_to_scan", "status": "waiting_for_qr", "qr_data_url": data_url}
     except Exception:
         pass
 
-    return {"available": False, "status": "qr_not_ready", "qr_data_url": None}
+    return {"available": False, "stage": "loading_qr", "status": "qr_not_ready", "qr_data_url": None}
